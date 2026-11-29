@@ -1,5 +1,13 @@
 # Jurnal de lansare — Pneuma Sofer
 
+## 1.4.4 — 29 noiembrie 2026
+
+### Pentru utilizatori
+
+- Blocarea de proiect nu mai rămâne agățată după o închidere bruscă. Înainte, dacă Windows dădea PID-ul vechi unui alt proces, Pneuma credea că proiectul e încă deschis și refuza să-l deschidă. Acum proprietarul blocării e considerat viu numai dacă procesul există și a pornit înaintea blocării.
+
+---
+
 ## 1.4.3 — 26 noiembrie 2026
 
 ### Pentru utilizatori
