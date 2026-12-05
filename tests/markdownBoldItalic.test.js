@@ -13,6 +13,27 @@ function wellNested(html) {
   return stack.length === 0;
 }
 
+describe('markdown import: lists', () => {
+  it('turns "- x" lines into one bullet list, across blank lines, with inline marks', () => {
+    const html = markdownToHtml("Intro:\n\n- ***first*** 'A': one\n\n- second\n\nAfter.");
+    expect(html).toBe("<p>Intro:</p><ul><li><p><strong><em>first</em></strong> 'A': one</p></li><li><p>second</p></li></ul><p>After.</p>");
+    expect(wellNested(html)).toBe(true);
+  });
+
+  it('turns "1. x" lines into an ordered list and keeps it apart from a bullet list', () => {
+    expect(markdownToHtml('1. a\n2) b\n- c')).toBe('<ol><li><p>a</p></li><li><p>b</p></li></ol><ul><li><p>c</p></li></ul>');
+  });
+
+  it('does not make a list out of a dash inside a sentence, a rule, or a number mid-line (negative control)', () => {
+    expect(markdownToHtml('a - b')).toBe('<p>a - b</p>');
+    expect(markdownToHtml('---')).toBe('<p>***</p>');
+    expect(markdownToHtml('* * *')).toBe('<p>***</p>');
+    expect(markdownToHtml('-fara spatiu')).toBe('<p>-fara spatiu</p>');
+    expect(markdownToHtml('In 1990. a fost')).toBe('<p>In 1990. a fost</p>');
+    expect(markdownToHtml('*italic la inceput* de rand')).toBe('<p><em>italic la inceput</em> de rand</p>');
+  });
+});
+
 describe('markdown import: bold-italic', () => {
   it('the nesting checker rejects crossed tags (negative control)', () => {
     expect(wellNested('<p><strong><em>x</strong></em></p>')).toBe(false);
