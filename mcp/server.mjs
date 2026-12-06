@@ -366,7 +366,7 @@ function addProject(dir) {
 // What the client tells the model about this server: the book projects it can reach, and that a
 // `.scriv` project can also be read in place (scriv_outline / scriv_read) or imported (import_scriv).
 const server = new McpServer(
-  { name: 'pneuma', version: '0.3.0' },
+  { name: 'pneuma', version: '1.4.3' },
   {
     instructions:
       'Pneuma Sofer: program de scris cărți lungi. Unelte pentru proiectele .scribner date la pornire sau din lista recentă (argumentul project = numele sau calea; project_info, list_binder, read_document, write_document, search, compile…). Un proiect aplicația de referință (.scriv) se citește pe loc cu scriv_outline și scriv_read sau se importă cu import_scriv. Fiecare scriere face întâi un snapshot.',

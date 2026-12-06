@@ -48,19 +48,28 @@ module.exports = function register({ handle, store, assertOpened, getSettings, g
     assertOpened(dir);
     if (getSettings().aiEnabled === false) throw new Error('Funcțiile AI sunt oprite din Setări.');
     if (!indexes.has(dir)) await build(e, dir);
+    const researchChat = require('../lib/researchChat.cjs');
+    const project = store.loadProject(dir, { readOnly: true });
+    const filter = opts.scope ? researchChat.scopeFilter(project.tree, opts.scope) : null;
+    const before = researchChat.readChats(dir);
+    const previous = opts.chatId ? before.chats.find((c) => c.id === opts.chatId) : null;
     // The ask step goes through lib/ai.cjs runAction -> lib/aiProviders complete() with the chosen provider.
     const cfg = getAiConfig ? getAiConfig() : { apiKey: getApiKey() };
     // Registered with aiRuns so "Anulează" (ai:cancel) and the AI timeout also stop the research answer.
     const timeoutMs = (Number(getSettings().aiTimeoutSec) || 300) * 1000;
-    return queue.push('ask', () =>
+    const result = await queue.push('ask', () =>
       aiRuns.track(e.sender.id, (signal) => {
         const rules = aiRules.readRules(store, dir); // project AI rules apply to research too
         const run =
           (makeRun && aiRules.wrapRun(makeRun({ ...cfg, signal }), rules)) ||
           (({ text, question }) => ai.runAction({ action: 'ask', ...cfg, text, question, rules, signal }));
-        return rag.ask(indexFor(dir), String(q || ''), run, { k: Math.min(Number(opts.k) || 6, 20) });
+        return rag.ask(indexFor(dir), String(q || ''), run, { k: Math.min(Number(opts.k) || 6, 20), filter });
       }, timeoutMs),
     );
+    const turn = { q: String(q || '').trim(), answer: result.answer, passages: result.passages || [], followups: [], at: new Date().toISOString() };
+    const { data, chat } = researchChat.addTurn(before, previous?.id || opts.chatId || null, turn, opts.scope);
+    saveChats(dir, data);
+    return { ...result, chat, turn };
   });
   // --- research conversation (follow-ups, source scope, saved per project) ---
   const researchChat = require('../lib/researchChat.cjs');

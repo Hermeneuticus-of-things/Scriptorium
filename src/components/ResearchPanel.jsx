@@ -71,6 +71,7 @@ export default function ResearchPanel({ api, dir, project = null, aiEnabled, onO
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null); // { message, retry }
+  const [historyRetry, setHistoryRetry] = useState(0);
   const [progress, setProgress] = useState(null);
   const [chats, setChats] = useState([]);
   const [chatId, setChatId] = useState(null);
@@ -108,8 +109,9 @@ export default function ResearchPanel({ api, dir, project = null, aiEnabled, onO
 
   // Saved conversations of this project; the newest one is reopened.
   useEffect(() => {
-    if (!api.ragChats || !dir) return;
+    if (!api.ragChats || !dir) return undefined;
     let alive = true;
+    setError(null);
     api
       .ragChats(dir)
       .then((list) => {
@@ -120,11 +122,17 @@ export default function ResearchPanel({ api, dir, project = null, aiEnabled, onO
           if (list[0].scope) setScopeState(list[0].scope);
         }
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (!alive) return;
+        setError({
+          message: e?.message || t('ui.researchChat.istoricul_indisponibil'),
+          retry: () => setHistoryRetry((n) => n + 1),
+        });
+      });
     return () => {
       alive = false;
     };
-  }, [api, dir]);
+  }, [api, dir, historyRetry]);
 
   // Streamed answer text of the running question.
   useEffect(() => {
@@ -175,10 +183,10 @@ export default function ResearchPanel({ api, dir, project = null, aiEnabled, onO
     const question = query.trim();
     if (!question) return;
     if (!api.ragChat) {
-      // Older back ends: single question, no history.
-      const res = await api.ragAsk(dir, question, { k: 6 });
-      const turn = { q: question, answer: res.answer, passages: res.passages, followups: [], at: new Date().toISOString() };
-      const c = chat ? { ...chat, turns: [...chat.turns, turn] } : { id: `local-${Date.now()}`, title: question, turns: [turn] };
+      // Older back ends return the same persistent chat contract as ragChat.
+      const res = await api.ragAsk(dir, question, { chatId: chat ? chat.id : null, scope, k: 6 });
+      const c = res?.chat;
+      if (!c) throw new Error(t('ui.researchChat.raspunsul_nu_a_putut_fi_salvat'));
       setChats((list) => [c, ...list.filter((x) => x.id !== c.id)]);
       setChatId(c.id);
       setQ('');
@@ -229,9 +237,14 @@ export default function ResearchPanel({ api, dir, project = null, aiEnabled, onO
   };
   const removeChat = async () => {
     if (!chat || !window.confirm(t('ui.researchChat.stergi_conversatia'))) return;
-    if (api.ragChatDelete) await api.ragChatDelete(dir, chat.id).catch(() => {});
-    setChats((list) => list.filter((c) => c.id !== chat.id));
-    setChatId(null);
+    try {
+      if (!api.ragChatDelete) throw new Error(t('ui.researchChat.stergerea_nu_este_disponibila'));
+      await api.ragChatDelete(dir, chat.id);
+      setChats((list) => list.filter((c) => c.id !== chat.id));
+      setChatId(null);
+    } catch (e) {
+      setError({ message: e?.message || t('ui.researchChat.stergerea_a_esuat') });
+    }
   };
 
   const saveNote = async (turn) => {

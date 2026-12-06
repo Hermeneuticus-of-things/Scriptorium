@@ -13,6 +13,10 @@ import {
   verifyService,
   installDted,
   DTED_LATEST_URL,
+  checkFixedManifest,
+  installFixedManifest,
+  DTED_MANIFEST_URL,
+  DTED_PROGRAM_URL,
 } from '../lib/dtedUpdate.cjs';
 
 const require = createRequire(import.meta.url);
@@ -97,6 +101,49 @@ describe('checkLatestDted', () => {
     const none = await checkLatestDted({ fetchImpl: fakeFetch(releaseJson([{ name: 'dted.exe' }])) });
     expect(none.asset).toBe(null);
     await expect(checkLatestDted({ fetchImpl: fakeFetch(releaseJson([])), url: 'http://exemplu.test/rel.json' })).rejects.toThrow(/nepermisă/i);
+  });
+});
+
+describe('manifestul fix D&TED', () => {
+  const manifest = { program: { versiune: '0.6.16', url: 'https://github.com/Hermeneuticus-of-things/dted/releases/latest/download/program.zip', sha256: 'a'.repeat(64), dimensiune: 4 }, model: { versiune: 'x' } };
+  it('acceptă numai URL-ul oficial program.zip și respinge un endpoint injectat', async () => {
+    expect(manifest.program.url).toBe(DTED_PROGRAM_URL);
+    const invalid = { ...manifest, program: { ...manifest.program, url: 'https://example.test/program.zip' } };
+    await expect(checkFixedManifest({ fetchImpl: fakeFetch(Buffer.from(JSON.stringify(invalid))), localRoot: tempDir() })).rejects.toThrow(/Manifestul D&TED/);
+  });
+  it('compară program.versiune cu versiuni.json local și păstrează contractul de download', async () => {
+    const root = tempDir();
+    fs.writeFileSync(path.join(root, 'versiuni.json'), JSON.stringify({ program: { versiune: '0.6.15' } }));
+    const info = await checkFixedManifest({ fetchImpl: fakeFetch(Buffer.from(JSON.stringify(manifest))), localRoot: root });
+    expect(info.manifestUrl).toBe(DTED_MANIFEST_URL);
+    expect(info.current).toBe('0.6.15');
+    expect(info.latest).toBe('0.6.16');
+    expect(info.newer).toBe(true);
+    expect(info.asset).toMatchObject({ name: 'program.zip', size: 4 });
+    expect(info.sha256).toBe('a'.repeat(64));
+  });
+  it('instalează în program, păstrează backupul și revine dacă handshake-ul eșuează', async () => {
+    const root = tempDir();
+    fs.mkdirSync(path.join(root, 'program'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'program', 'vechi.txt'), 'vechi');
+    fs.writeFileSync(path.join(root, 'versiuni.json'), JSON.stringify({ program: { versiune: '0.6.15' } }));
+    const zip = new JSZip();
+    zip.file('dictare_transcriere_romana/__init__.py', '');
+    zip.file('DTED.exe', 'stub');
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' });
+    const info = { ...await checkFixedManifest({ fetchImpl: fakeFetch(Buffer.from(JSON.stringify(manifest))), localRoot: root }), sha256: crypto.createHash('sha256').update(bytes).digest('hex'), asset: { ...manifest.program, name: 'program.zip', size: bytes.length, url: manifest.program.url } };
+    const ok = await installFixedManifest({ fetchImpl: fakeFetch(bytes), info, localRoot: root, spawnFn: spawnFake(), find: fakeDtedFind() });
+    expect(ok.version).toBe('0.6.16');
+    expect(fs.existsSync(path.join(root, 'program', 'dictare_transcriere_romana', '__init__.py'))).toBe(true);
+    expect(fs.readdirSync(root).some((n) => n.startsWith('program.backup-'))).toBe(true);
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'versiuni.json'), 'utf8')).program.versiune).toBe('0.6.16');
+    fs.rmSync(path.join(root, 'program'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(root, 'versiuni.json'), JSON.stringify({ program: { versiune: '0.6.15' } }));
+    fs.mkdirSync(path.join(root, 'program'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'program', 'vechi.txt'), 'vechi');
+    await expect(installFixedManifest({ fetchImpl: fakeFetch(bytes), info, localRoot: root, spawnFn: spawnFake({ FAKE_DTED_PROTOCOL: '9' }), find: fakeDtedFind({ FAKE_DTED_PROTOCOL: '9' }) })).rejects.toThrow(/protocol/);
+    expect(fs.readFileSync(path.join(root, 'program', 'vechi.txt'), 'utf8')).toBe('vechi');
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'versiuni.json'), 'utf8')).program.versiune).toBe('0.6.15');
   });
 });
 

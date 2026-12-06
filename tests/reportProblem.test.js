@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { sanitize, buildIssueUrl, buildReport, reportTitle, technicalDetails, buildMailto, recordError, memoryErrors, clearMemoryErrors, onMemoryError, errorKey, noteAction, recentActions } from '../src/lib/reportProblem.js';
+import { sanitize, buildIssueUrl, buildReport, reportTitle, technicalDetails, buildMailto, recordError, memoryErrors, clearMemoryErrors, onMemoryError, errorKey, noteAction, recentActions, installErrorCapture } from '../src/lib/reportProblem.js';
 import { dictionaries } from '../src/lib/i18n.js';
 
 const require = createRequire(import.meta.url);
@@ -97,6 +97,22 @@ describe('in-window buffer', () => {
     expect(memoryErrors().length).toBe(200);
     for (let i = 0; i < 20; i++) noteAction('c' + i);
     expect(recentActions().length).toBe(15);
+  });
+
+  it('returns cleanup for renderer listeners so remounting does not duplicate reports', () => {
+    clearMemoryErrors();
+    const listeners = new Map();
+    const win = {
+      addEventListener(type, fn) { listeners.set(type, fn); },
+      removeEventListener(type, fn) { if (listeners.get(type) === fn) listeners.delete(type); },
+    };
+    const off = installErrorCapture(win);
+    listeners.get('error')({ message: 'renderer boom', error: new Error('renderer boom') });
+    expect(memoryErrors()).toHaveLength(1);
+    off();
+    expect(listeners.size).toBe(0);
+    listeners.get('error')?.({ message: 'must not be captured' });
+    expect(memoryErrors()).toHaveLength(1);
   });
 });
 

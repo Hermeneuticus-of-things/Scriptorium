@@ -4453,11 +4453,11 @@ export default function App({ api: apiProp }) {
 
         {/* Only panels that will actually render open the side column (Research alone; no empty column when AI is off).
             Directiva autor: Inspectorul este Inspector — AI-ul are propria fereastră (.ai-window), niciodată coloana Inspectorului. */}
-        {(showInspector || (showResearch && dir)) && selected && !composition && (
+        {((showInspector && selected) || (showResearch && dir)) && !composition && (
           <>
             <div className="resizer" onMouseDown={startResize('side')} role="separator" aria-label={tr('ui.app.latime_panou_lateral')} />
             <div className="side" data-focus-pane="inspector" tabIndex={-1} style={{ width: widths.side }}>
-              {showInspector && (
+              {showInspector && selected && (
                 <Inspector
                   key={`insp-${selected.id}-${notesRev}`}
                   teamLockOf={team.lockOf}

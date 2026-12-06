@@ -88,7 +88,7 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
   // confirmare explicită; decizia — inclusiv «acceptat oricum» — intră în registrul de audit.
   const atinse=!overrideGuard&&kind==='replace'?touchedFixedPhrases(r.before,r.text,fixedPhrases||[]):[];
   if(atinse.length){setGuard(atinse);return}
-  api.aiAudit?.({dir:projectDir,action:r.action,decision:'acceptat',note:guard&&guard.length?`fraze fixate atinse: ${guard.join('; ').slice(0,150)}`:'',model:r.model||aiModel}).catch(()=>{});
+  api.aiAudit?.({dir:projectDir,action:r.action,decision:'acceptat',note:guard&&guard.length?`fraze fixate atinse: ${guard.join('; ').slice(0,150)}`:'',model:r.model||aiModel}).catch((e)=>setError({message:`Propunerea a fost aplicată, dar registrul de audit nu a putut fi salvat: ${e?.message||'eroare necunoscută'}`}));
   setGuard(null);
   setApplying(true);setError(null);
   try{
@@ -107,7 +107,7 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
   }catch(e){const key={AI_STALE_TARGET:'stale',AI_READ_ONLY:'readOnly',AI_SHORTER_RANGE:'shorter',AI_UNSAFE_STRUCTURE:'structure'}[e.message];setError({message:key?tr('ui.aiWorkspace.'+key):e.message})}
   finally{setApplying(false)}
  };
- const reject=()=>{if(result){api.aiAudit?.({dir:projectDir,action:result.action,decision:'respins',model:result.model||aiModel}).catch(()=>{});setResult(null);setGuard(null)}};
+ const reject=()=>{if(result){api.aiAudit?.({dir:projectDir,action:result.action,decision:'respins',model:result.model||aiModel}).catch((e)=>setError({message:`Propunerea a fost respinsă, dar registrul de audit nu a putut fi salvat: ${e?.message||'eroare necunoscută'}`}));setResult(null);setGuard(null)}};
  const onKeyDown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run(e.target.dataset.aiQuestion?'ask':task)}else if(e.key==='Escape'&&(busy||result)){e.preventDefault();e.stopPropagation();if(busy)cancel();else reject()}};
  const kind=result?actionKind(result.action):'',parts=result&&kind==='replace'?diffParts(result.before,result.text):null;
  // Pe containere, acțiunile care nu se pot aplica (înlocuire/inserezare pe un editor) se ascund — regula ADL.

@@ -66,6 +66,8 @@ export function noteAction(id) {
 export const recentActions = () => lastActions.slice();
 
 // window.onerror / unhandledrejection → buffer (+ Electron main log via api.logError).
+// Returnăm cleanup-ul: dialogurile și harnessurile pot monta/demonta captura fără
+// să lase listeneri globali activi după închiderea ferestrei.
 export function installErrorCapture(win = window, api = null) {
   const push = (entry) => {
     const e = recordError(entry);
@@ -75,14 +77,20 @@ export function installErrorCapture(win = window, api = null) {
       /* the log must never throw */
     }
   };
-  win.addEventListener('error', (ev) => {
+  const onError = (ev) => {
     if (!ev.error && !ev.message) return; // resource load errors
     push({ kind: 'error', message: ev.message || String(ev.error), stack: ev.error?.stack || `${ev.filename || ''}:${ev.lineno || ''}` });
-  });
-  win.addEventListener('unhandledrejection', (ev) => {
+  };
+  const onUnhandledRejection = (ev) => {
     const r = ev.reason;
     push({ kind: 'unhandledrejection', message: r?.message || String(r), stack: r?.stack || '' });
-  });
+  };
+  win.addEventListener('error', onError);
+  win.addEventListener('unhandledrejection', onUnhandledRejection);
+  return () => {
+    win.removeEventListener('error', onError);
+    win.removeEventListener('unhandledrejection', onUnhandledRejection);
+  };
 }
 
 // Same error seen again (toast at most once per distinct error per session).

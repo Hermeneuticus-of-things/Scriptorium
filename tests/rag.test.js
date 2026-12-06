@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createRequire } from 'module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 const require = createRequire(import.meta.url);
 const rag = require('../lib/rag.cjs');
 const register = require('../electron/ragHandlers.cjs');
@@ -77,6 +80,7 @@ describe('rag', () => {
   });
 
   it('handlers build, query and ask over a store', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pneuma-rag-'));
     const handlers = {};
     const docs = { a: '<p>Andrei are ochii verzi.</p>', b: '<p>Munte și frunze.</p>' };
     const store = {
@@ -99,10 +103,13 @@ describe('rag', () => {
       getApiKey: () => 'k',
       ai: { runAction: async ({ text }) => ({ text: `R:${text.length > 0}` }) },
     });
-    const res = await handlers['rag:query'](e, '/p', 'ochi verzi');
+    const res = await handlers['rag:query'](e, dir, 'ochi verzi');
     expect(res[0].docId).toBe('a');
     expect(sent.some(([ch, p]) => ch === 'rag:progress' && p.phase === 'done')).toBe(true);
-    const ans = await handlers['rag:ask'](e, '/p', 'ochi');
+    const ans = await handlers['rag:ask'](e, dir, 'ochi');
     expect(ans.answer).toBe('R:true');
+    expect(ans.chat.turns).toHaveLength(1);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'research-chats.json'), 'utf8')).chats[0].turns[0].answer).toBe('R:true');
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });

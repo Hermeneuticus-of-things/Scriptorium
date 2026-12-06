@@ -148,19 +148,24 @@ Dictarea și transcrierea merg acum și fără D&TED. Pneuma Sofer are propriul 
 
 ---
 
-## 8. Updating D&TED from Pneuma Sofer (cross-project requirement)
+## 9. Actualizarea D&TED din Pneuma Sofer
 
-D&TED lives in a **separate** repo: [Hermeneuticus-of-things/dted](https://github.com/Hermeneuticus-of-things/dted). Pneuma Sofer does **not** vendor the model; it launches an installed D&TED in `--serviciu` mode (see §2–§4). Built-in whisper.cpp (since v0.9.0) remains the other option.
+D&TED rămâne într-un depozit separat: [Hermeneuticus-of-things/dted](https://github.com/Hermeneuticus-of-things/dted). Pneuma Sofer nu include nucleul Python și nu instalează `ui_qt`/PySide6 pentru consumatorii externi; pornește motorul instalat cu `DTED.exe --serviciu` și folosește protocolul JSON Lines descris în §2–§4.
 
-**Built (2026-10-30, feat/dictare-meniu-contextual):** the update check is no longer ON HOLD.
+### Sursa de adevăr și comparația versiunilor
 
-1. **Periodic check** — at app startup (15 s after launch) and every 3 days, via `createScheduler` (lib/updater.cjs); non-blocking, with rate-limit backoff. A newer release is announced to every window as a discreet toast; the install happens only on the writer's action. Bifa „Caută actualizări D&TED automat" (setarea `dtedAutoUpdate`, implicit activă).
-2. **Manual check** — Settings → Dictare și transcriere (D&TED) → „Caută actualizări D&TED…", cu starea versiunilor și progresul de descărcare (%).
-3. **Manifest** — GitHub Releases for `dted` (api.github.com, latest): tag-ul dă versiunea, asset-ul zip „win/portabil" e pachetul, SHA-256 vine din `digest`, din `SHA256SUMS.txt` sau din corpul release-ului (`lib/dtedUpdate.cjs`).
-4. **Install** — download with size + SHA-256 verification (downloadAsset), zip extracted with the same no-escape guard as the built-in engine, into `%LOCALAPPDATA%\Programs\D&TED – Dictare și transcriere în limba română (<versiune>)` (user path, no admin). The protocol-1 handshake runs **before** the switch: `verifyService` starts the staged DTED.exe once; only after it answers `{"ev":"gata","protocol":1}` does `settings.dtedPath` move to the new exe (plus `dtedVersion`), and the running service is stopped so the next request spawns the new build.
-5. **Fallback** — if the download, the archive, the handshake or the install fails, settings are never touched: the previous installation stays active, with the reason shown in Settings.
-6. **Compatibility** — the handshake rejects a protocol ≠ 1 (dted.cjs), exactly like any service start.
+Actualizatorul folosește exclusiv manifestul fix:
+`https://raw.githubusercontent.com/Hermeneuticus-of-things/dted/main/versiuni.json`.
+La verificare, citește `program.versiune` din manifest și o compară cu
+`%LOCALAPPDATA%\Dictare&Transcriere Română\versiuni.json`. Verificarea nu se bazează pe GitHub Releases API, pe tag-uri sau pe versiunea raportată de un serviciu deja pornit.
 
-Version source: `dtedVersion` in settings, recorded when Verifică asks the service state (`stare.versiune`). IPC: `dted:checkUpdate`, `dted:installUpdate`; events on `dted:event`: `update_disponibila`, `update_progres`, `update_gata`. Tests: `tests/dtedUpdate.test.js` (asset choice, version compare, SHA-256 sources, zip-slip, handshake ok/rejected, fallback, bad digest). Integration points: `lib/dtedUpdate.cjs`, `electron/dtedHandlers.cjs`, Settings UI; see also `docs/DEPENDENCY_UPDATES.md`.
+Manifestul trebuie să conțină `program.versiune`, URL-ul oficial exact
+`https://github.com/Hermeneuticus-of-things/dted/releases/latest/download/program.zip`, un `sha256` hexazecimal de 64 de caractere și `dimensiune` pozitivă. URL-urile arbitrare sunt respinse înainte de instalare. IPC-ul este `dted:checkUpdate` / `dted:installUpdate`, iar schedulerul periodic folosește aceeași verificare fixă.
 
-*The earlier status note (2026-10-26, „ON HOLD") is superseded by the build above.*
+### Instalarea verificată și rollback-ul
+
+Când versiunea manifestului este mai nouă, arhiva `program.zip` este descărcată și verificată atât prin dimensiune, cât și prin SHA-256. Înainte de comutare se verifică existența `dictare_transcriere_romana/__init__.py`, se extrage arhiva fără căi care ies din destinație și se pornește `DTED.exe --serviciu`. Instalarea este acceptată numai după handshake-ul exact `{"ev":"gata","protocol":1}`.
+
+Folderul activ este `%LOCALAPPDATA%\Dictare&Transcriere Română\program\`. Înainte de înlocuire, acesta este redenumit în `program.backup-<timestamp>`. După mutarea noului folder se repetă handshake-ul din locația finală, apoi `versiuni.json` local este scris atomic. Dacă downloadul, validarea, extragerea, handshake-ul sau scrierea eșuează, folderul nou este șters, backupul este restaurat, iar manifestul local vechi este păstrat. Nicio versiune nevalidată nu devine activă.
+
+Acoperirea automată este în `tests/dtedUpdate.test.js` și `tests/dted.test.js`: comparație de versiuni, URL nepermis, dimensiune și SHA-256, structură Python, protecție zip-slip, backup, handshake acceptat/respins și rollback.

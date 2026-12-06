@@ -4,8 +4,8 @@
 // One D&TED service per app; its events go to the window that made the last request ('dted:event').
 const path = require('path');
 const os = require('os');
-const { createDted, locate } = require('../lib/dted.cjs');
-const { checkLatestDted, installDted, createScheduler, DAY_MS } = require('../lib/dtedUpdate.cjs');
+const { createDted, engineRegistry } = require('../lib/dted.cjs');
+const { checkFixedManifest, installFixedManifest, dtedLocalRoot, createScheduler, DAY_MS } = require('../lib/dtedUpdate.cjs');
 
 const AUDIO = ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac', 'wma', 'opus', 'webm'];
 
@@ -19,7 +19,9 @@ module.exports = function register({ handle, assertOpened, getSettings, showOpen
       /* window closed */
     }
   };
-  const find = () => locate({ custom: getSettings().dtedPath || '' });
+  // Registry-ul este singura sursă de rezolvare. dtedPath rămâne doar override de
+  // compatibilitate pentru instalații configurate manual; instalările noi folosesc canonical.
+  const find = () => engineRegistry.resolve('dted', { custom: getSettings().dtedPath || '' });
   const dted = dtedFactory({
     find,
     onEvent: (ev) => {
@@ -48,7 +50,7 @@ module.exports = function register({ handle, assertOpened, getSettings, showOpen
   handle('dted:status', async (e, { check = false } = {}) => {
     const how = find();
     if (!how) return { found: false };
-    if (!check) return { found: true, source: how.source };
+    if (!check) return { found: true, source: how.source, engine: engineRegistry.get('dted').id, capabilities: [...engineRegistry.get('dted').capabilities] };
     await dted.start();
     await applyModel();
     const state = await dted.state().catch(() => null);
@@ -60,7 +62,7 @@ module.exports = function register({ handle, assertOpened, getSettings, showOpen
         /* best effort */
       }
     }
-    return { found: true, source: how.source, running: dted.running(), state };
+    return { found: true, source: how.source, engine: engineRegistry.get('dted').id, capabilities: [...engineRegistry.get('dted').capabilities], running: dted.running(), state };
   });
   // The model chosen in Settings (dtedModel), sent once per service start.
   let appliedModel = null;
@@ -109,12 +111,10 @@ module.exports = function register({ handle, assertOpened, getSettings, showOpen
   handle('dted:dictateStop', async (_e, id) => dted.dictateStop(id));
   handle('dted:cancel', async (_e, id) => dted.cancel(id));
 
-  // Update D&TED (docs/DTED.md §8): check the releases of its own repo; the install runs the
-  // protocol-1 handshake BEFORE switching settings.dtedPath, so a failed update leaves the
-  // previous installation active (fallback).
+  // Update D&TED (docs/DTED.md §8): manifestul fix și folderul canonical sunt gestionate de updater.
   handle('dted:checkUpdate', async () => {
     if (!fetchImpl) throw new Error('Verificarea actualizărilor D&TED e disponibilă doar în aplicația desktop.');
-    return checkLatestDted({ fetchImpl, currentVersion: getSettings().dtedVersion || '' });
+    return checkFixedManifest({ fetchImpl });
   });
   handle('dted:installUpdate', async (e, info) => {
     if (!fetchImpl) throw new Error('Actualizarea D&TED e disponibilă doar în aplicația desktop.');
@@ -126,16 +126,14 @@ module.exports = function register({ handle, assertOpened, getSettings, showOpen
         /* window closed */
       }
     };
-    const baseDir = process.env.LOCALAPPDATA
-      ? path.join(process.env.LOCALAPPDATA, 'Programs')
-      : path.join(os.homedir(), 'AppData', 'Local', 'Programs');
-    const r = await installDted({
+    const r = await installFixedManifest({
       fetchImpl,
       info,
-      baseDir,
+      localRoot: dtedLocalRoot(process.env),
       onProgress: (p) => deliver({ ev: 'update_progres', primit: p.received, total: p.total }),
     });
-    setSettings({ dtedPath: r.exePath, dtedVersion: r.version, dtedLastUpdateCheck: Date.now() });
+    // Calea nu mai este sursă de adevăr în settings: resolverul canonical o găsește.
+    setSettings({ dtedPath: '', dtedVersion: r.version, dtedLastUpdateCheck: Date.now() });
     await dted.stop(); // next start spawns the new build (find() reads the new settings)
     deliver({ ev: 'update_gata', versiune: r.version });
     return { exePath: r.exePath, version: r.version };
@@ -146,7 +144,7 @@ module.exports = function register({ handle, assertOpened, getSettings, showOpen
   const sched = createScheduler({
     check: async () => {
       if (!find()) return;
-      const info = await checkLatestDted({ fetchImpl, currentVersion: getSettings().dtedVersion || '' });
+      const info = await checkFixedManifest({ fetchImpl });
       if (info.newer && info.asset) notifyAll({ ev: 'update_disponibila', versiune: info.latest, url: info.url });
     },
     intervalMs: 3 * DAY_MS,
