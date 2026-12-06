@@ -22,8 +22,8 @@ if (!fs.existsSync(ico)) {
 const candidates = [
   process.env.ISCC,
   'ISCC.exe',
-  'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
-  'C:\Program Files\Inno Setup 6\ISCC.exe',
+  'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe',
+  'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
   path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Inno Setup 6', 'ISCC.exe'),
 ].filter(Boolean);
 for (const iscc of candidates) {
