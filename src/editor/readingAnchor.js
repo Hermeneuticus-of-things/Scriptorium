@@ -22,13 +22,58 @@ function visibleBlock(dom, top, bottom) {
   return block && block.getBoundingClientRect().top < bottom ? block : null;
 }
 
+// Track only the native primary mouse gesture. Do not capture the pointer or cancel
+// events: Chromium must keep control of character selection and edge autoscroll.
+const draggingEditors = new WeakSet();
+export function bindReadingPointerGesture(view) {
+  const dom = view?.dom, win = dom?.ownerDocument?.defaultView;
+  if (!win) return () => {};
+  let id = null;
+  const start = event => {
+    if (event.button !== 0 || !event.isPrimary || event.pointerType !== 'mouse') return;
+    id = event.pointerId;
+    draggingEditors.add(dom);
+  };
+  const clear = () => { id = null; draggingEditors.delete(dom); };
+  const end = event => { if (event.pointerId === id) clear(); };
+  dom.addEventListener('pointerdown', start, true);
+  win.addEventListener('pointerup', end, true);
+  win.addEventListener('pointercancel', end, true);
+  win.addEventListener('blur', clear);
+  return () => {
+    clear();
+    dom.removeEventListener('pointerdown', start, true);
+    win.removeEventListener('pointerup', end, true);
+    win.removeEventListener('pointercancel', end, true);
+    win.removeEventListener('blur', clear);
+  };
+}
+
+// Pin the currently selected endpoint's block, not a block located above the
+// pointer, when external edits insert content between them.
+function selectedBlock(dom, top, bottom) {
+  const selection = dom.ownerDocument.getSelection();
+  for (const endpoint of [selection?.focusNode, selection?.anchorNode]) {
+    let block = endpoint?.nodeType === 1 ? endpoint : endpoint?.parentElement;
+    if (!block || block === dom || !dom.contains(block)) continue;
+    while (block.parentElement && block.parentElement !== dom) block = block.parentElement;
+    if (block.parentElement !== dom) continue;
+    const rect = block.getBoundingClientRect();
+    if (rect.bottom > top && rect.top < bottom) return block;
+  }
+  return null;
+}
+
 export function captureReadingAnchor(view) {
   const dom = view?.dom, host = scrollHost(dom);
-  // A reader at the start should see the renamed title rather than hiding it.
-  if (!host || host.scrollTop <= 1) return null;
+  const dragging = dom && draggingEditors.has(dom);
+  // At rest, a reader at the start should see the renamed title. While the
+  // button is held, changing what lies below the pointer breaks native drag.
+  if (!host || (!dragging && host.scrollTop <= 1)) return null;
   const rect = host.getBoundingClientRect();
   const top = rect.top + host.clientTop;
-  const block = visibleBlock(dom, top, top + host.clientHeight);
+  const bottom = top + host.clientHeight;
+  const block = (dragging && selectedBlock(dom, top, bottom)) || visibleBlock(dom, top, bottom);
   if (!block) return null;
   let pos = null;
   try {

@@ -23,7 +23,7 @@ const HISTORY_MAX_DOCS = 30;
 import { buildExtensions } from '../editor/extensions.js';
 import { resolveWikiLink, typewriterScroll } from '../editor/writing.js';
 import { PARSE_OPTIONS, htmlToDoc, replaceChangedRange } from '../editor/syncDoc.js';
-import { captureReadingAnchor, restoreReadingAnchor } from '../editor/readingAnchor.js';
+import { bindReadingPointerGesture, captureReadingAnchor, restoreReadingAnchor } from '../editor/readingAnchor.js';
 import { projectDocumentBody } from '../../lib/documentTitle.mjs';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -460,6 +460,7 @@ const Editor = forwardRef(function Editor(
     }));
     return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); };
   }, [editor]);
+  useEffect(() => bindReadingPointerGesture(editor?.view), [editor]);
   const reviewSignature = JSON.stringify(reviewAnnotations || []);
   useEffect(() => {
     if (editor && !editor.isDestroyed && reviewDecorationKey.current.getState(editor.state) !== undefined) {
