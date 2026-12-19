@@ -1,3 +1,4 @@
+import { titleRenamePatch } from '../lib/documentTitle.mjs';
 import { isCommandApplicable } from './lib/commandApplicability.js';
 import { commandItem, commandGroup } from './lib/commands.js';
 import { addBacklinks, addedLinks, insertLinkedDoc } from './lib/backlinks.js';
@@ -1137,9 +1138,11 @@ export default function App({ api: apiProp }) {
         flushRef.current?.(); // send what was queued while the folder was away
       }
       try {
+        let refreshedProject;
         if (files.some((f) => f === 'project.json')) {
           const before = projectRef.current;
           const res = await (api.reloadProject ? api.reloadProject(dir) : api.openProject(dir));
+          refreshedProject = res.project;
           if (projectRef.current === before) setProject(res.project);
           // A binder edit made while reading: the reloaded version is now the merge base, so the
           // edit is merged onto it here (saving the older copy would undo the outside change).
@@ -1164,14 +1167,14 @@ export default function App({ api: apiProp }) {
         if (Object.keys(merged).length) {
           setDocs((d) => ({ ...d, ...merged }));
           for (const [id, html] of Object.entries(merged)) {
-            setEditorHtml(id, html);
+            setEditorHtml(id, html, refreshedProject ? findNode(refreshedProject.tree, id) : undefined);
             queueWrite(id, 'docs', html);
           }
           setSaveState(tr('ui.app.imbinat_cu_celalalt_calculator'));
         }
         if (Object.keys(updated).length) {
           setDocs((d) => ({ ...d, ...updated }));
-          for (const [id, html] of Object.entries(updated)) setEditorHtml(id, html);
+          for (const [id, html] of Object.entries(updated)) setEditorHtml(id, html, refreshedProject ? findNode(refreshedProject.tree, id) : undefined);
           setSaveState(tr('ui.app.actualizat_din_exterior'));
         }
         if (conflicts.length) {
@@ -1586,10 +1589,10 @@ export default function App({ api: apiProp }) {
   // Content changed outside the editors (replace all, merge, AI, snapshots…): push it into every
   // open editor of that document — the main/Scrivenings one and the split pane — otherwise a
   // stale pane writes the old text back on its next edit.
-  const setEditorHtml = (id, html) => {
-    editorRefs.current.get(id)?.setHtml(html);
-    editorRefs.current.get(`split:${id}`)?.setHtml(html);
-    editorRefs.current.get(`copy:${id}`)?.setHtml(html);
+  const setEditorHtml = (id, html, titleNode) => {
+    editorRefs.current.get(id)?.setHtml(html, titleNode);
+    editorRefs.current.get(`split:${id}`)?.setHtml(html, titleNode);
+    editorRefs.current.get(`copy:${id}`)?.setHtml(html, titleNode);
   };
   // Same document open in both panes: an edit in one is pushed into the other editor.
   const writeSynced = (id, html, from) => {
@@ -1664,6 +1667,20 @@ export default function App({ api: apiProp }) {
     else if (tries > 0) setTimeout(() => revealText(id, phrase, tries - 1), 50);
   };
   const patchNode = (id, patch) => setTree(updateNode(project.tree, id, patch));
+  const renameCanonicalTitle = async (id, title) => {
+    const node = findNode(projectRef.current?.tree || [], id);
+    if (!node || node.title === title) return;
+    try {
+      const currentHtml = docsNow()[id] ?? (!node.children && node.type !== 'file' && dir
+        ? await api.readDoc(dir, id, 'docs') : '');
+      const pj = projectRef.current;
+      const live = findNode(pj?.tree || [], id);
+      // The title or project may have changed while an unopened document was read.
+      if (!live || live.title !== node.title) return;
+      const patch = titleRenamePatch(live, title, docsNow()[id] ?? currentHtml);
+      saveProject({ ...pj, tree: updateNode(pj.tree, id, patch) });
+    } catch (e) { report(e); }
+  };
 
   // Research files in the editor pane: view state (page, zoom, position, annotations) on node.media.
   const patchMedia = (id, p) => {
@@ -4109,7 +4126,7 @@ export default function App({ api: apiProp }) {
           onAdd={addItem}
           onAi={aiEnabled ? openAiFor : undefined}
           onAddInside={(type, targetId) => addItem(type, null, null, targetId, { inside: true })}
-          onRename={(id, title) => patchNode(id, { title })}
+          onRename={renameCanonicalTitle}
           onMove={(id, targetId, pos) => setTreeU(dropMany(project.tree, [id], targetId, pos))}
           onMoveMany={(ids, targetId, pos) => setTreeU(dropMany(project.tree, [...ids], targetId, pos))}
           onKeyMove={(dir2) => selectedId && setTreeU(keyMoveMany(project.tree, selectedIds.size ? [...selectedIds] : [selectedId], dir2))}
@@ -4205,6 +4222,7 @@ export default function App({ api: apiProp }) {
                 }}
                 ref={(r) => registerRef(selected.id, r)}
                 html={docs[selected.id] || ''}
+                canonicalTitleNode={selected}
                 title={selected.title}
                 readOnly={inTrash(selected.id) || Boolean(selected.locked) || Boolean(team.lockOf(selected.id))}
                 typewriter={settings.typewriter || (composition && settings.compTypewriter)}
@@ -4300,7 +4318,7 @@ export default function App({ api: apiProp }) {
                   setRenameId(null); // the card's own title goes into edit mode instead
                   return node;
                 }}
-                onRename={(id, title) => patchNode(id, { title })}
+                onRename={renameCanonicalTitle}
                 onMove={(id, targetId, pos) => setTreeU(moveNode(project.tree, id, targetId, pos))}
                 onReorder={(folderId, ids) =>
                   setTree(
@@ -4383,6 +4401,7 @@ export default function App({ api: apiProp }) {
                   authorName={settings.authorName || project.author || ''}
                   ref={(r) => registerRef(mainIds.has(splitNode.id) ? `split:${splitNode.id}` : splitNode.id, r)}
                   html={docs[splitNode.id] || ''}
+                  canonicalTitleNode={splitNode}
                   title={splitNode.title}
                   readOnly={inTrash(splitNode.id) || Boolean(splitNode.locked) || Boolean(team.lockOf(splitNode.id))}
                   smartQuotes={smartQuotes}
@@ -4437,6 +4456,7 @@ export default function App({ api: apiProp }) {
                 defaultFormatting={project.defaultFormatting}
                 ref={(r) => registerRef(`copy:${copyNode.id}`, r)}
                 html={docs[copyNode.id] || ''}
+                canonicalTitleNode={copyNode}
                 title={copyNode.title}
                 readOnly={!copyholder.editable || inTrash(copyNode.id) || Boolean(copyNode.locked) || Boolean(team.lockOf(copyNode.id))}
                 smartQuotes={smartQuotes}

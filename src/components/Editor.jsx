@@ -23,6 +23,9 @@ const HISTORY_MAX_DOCS = 30;
 import { buildExtensions } from '../editor/extensions.js';
 import { resolveWikiLink, typewriterScroll } from '../editor/writing.js';
 import { PARSE_OPTIONS, htmlToDoc, replaceChangedRange } from '../editor/syncDoc.js';
+import { captureReadingAnchor, restoreReadingAnchor } from '../editor/readingAnchor.js';
+import { projectDocumentBody } from '../../lib/documentTitle.mjs';
+
 import { collectCharacters, collectSceneHeadings } from '../lib/scriptFormats.js';
 import { countWords, textToHtml } from '../lib/text.js';
 import { insertable } from '../lib/inlineInsert.js';
@@ -36,10 +39,26 @@ import StylesPanel from './StylesPanel.jsx';
 import EquationDialog from './EquationDialog.jsx';
 import { latexFromAlt } from '../lib/latexMath.js';
 
+// Snapshot before React commits the changed title, as it can wrap onto more lines.
+class DocumentTitle extends React.Component {
+  getSnapshotBeforeUpdate(previous) {
+    return previous.title !== this.props.title ? captureReadingAnchor(this.props.editor?.view) : null;
+  }
+
+  componentDidUpdate(_previous, _state, anchor) {
+    if (anchor) restoreReadingAnchor(this.props.editor?.view, anchor);
+  }
+
+  render() {
+    return <h2 className="doc-title" onClick={this.props.onTitleClick}>{this.props.title}</h2>;
+  }
+}
+
 const Editor = forwardRef(function Editor(
   {
     html,
     title,
+    canonicalTitleNode = null,
     readOnly,
     typewriter,
     smartQuotes = true,
@@ -77,6 +96,17 @@ const Editor = forwardRef(function Editor(
   },
   ref,
 ) {
+  const externalUpdate = useRef(false);
+  const titleNodeRef = useRef(canonicalTitleNode);
+  titleNodeRef.current = canonicalTitleNode;
+  const titleProjection = (raw, node) => {
+    const body = projectDocumentBody(node, raw);
+    return { html: body.html, storagePrefix: body.recognized ? String(raw).match(/^\s*/u)[0] + body.heading : '' };
+  };
+  const initialProjection = useRef(null);
+  if (!initialProjection.current) initialProjection.current = titleProjection(html, canonicalTitleNode);
+  // Hide only the proven legacy echo. Keep its exact bytes out of TipTap's serializer.
+  const storedTitlePrefix = useRef(initialProjection.current.storagePrefix);
   const actionsRef = useRef({}); // note/image actions defined below, called from the handle
   const commentRef = useRef({ color: commentColor, author: authorName });
   commentRef.current = { color: commentColor, author: authorName };
@@ -143,12 +173,12 @@ const Editor = forwardRef(function Editor(
       charsRef.current = collectCharacters(out);
       scenesRef.current = collectSceneHeadings(out);
     }
-    onChangeRef.current?.(out);
+    onChangeRef.current?.(storedTitlePrefix.current + out);
   };
   const editor = useEditor(
     {
       extensions: buildExtensions({ smartQuotes, corrections, showInvisibles, getWords: () => wordsRef.current, getScriptFormat: () => scriptRef.current, getCharacters: () => charsRef.current, getSceneHeadings: () => scenesRef.current, getLinkTargets: () => linkTargetsRef.current, onMissingLink: (label, from) => createLinkRef.current && setWikiOffer({ label, from, folder: linkFolderRef.current }) }),
-      content: html || '<p></p>',
+      content: initialProjection.current.html || '<p></p>',
       parseOptions: PARSE_OPTIONS,
       editable: !readOnly,
       onTransaction: ({ transaction: tr }) => {
@@ -186,7 +216,7 @@ const Editor = forwardRef(function Editor(
         // Caret on a styled paragraph (style navigation commands): report transitions so the
         // menus can disable them while the caret is on an unstyled paragraph.
         reportSelStyle(ed);
-        if (!typewriterRef.current) return; // a ref: turning the mode on reaches editors already open
+        if (externalUpdate.current || !typewriterRef.current) return; // a ref: turning the mode on reaches editors already open
         // Keeps the typing line at the position chosen in Options (Aspect > Editor), 50 % by default.
         if (!typewriterScroll(ed.view)) {
           const { node } = ed.view.domAtPos(ed.state.selection.from);
@@ -362,16 +392,28 @@ const Editor = forwardRef(function Editor(
       flush: () => flushRef.current(),
       getHtml: () => {
         flushRef.current();
-        return editor && !editor.isDestroyed ? editor.getHTML() : '';
+        return editor && !editor.isDestroyed ? storedTitlePrefix.current + editor.getHTML() : '';
       },
       getText: () => editor?.getText() || '',
       // External update (other split pane, Inspector): replace only what changed so the caret stays put.
-      setHtml: (h) => {
+      setHtml: (h, newerTitleNode) => {
         flushRef.current();
         if (!editor || editor.isDestroyed) return;
         const tr = editor.state.tr;
         // Not in this pane's undo history: its Undo must not reverse the other pane's change.
-        if (replaceChangedRange(tr, htmlToDoc(h, editor.schema))) editor.view.dispatch(tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
+        const projected = titleProjection(h, newerTitleNode ?? titleNodeRef.current);
+        const changed = replaceChangedRange(tr, htmlToDoc(projected.html, editor.schema));
+        storedTitlePrefix.current = projected.storagePrefix;
+        if (changed) {
+          const anchor = captureReadingAnchor(editor.view);
+          try {
+            externalUpdate.current = true;
+            editor.view.dispatch(tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
+          } finally {
+            externalUpdate.current = false;
+          }
+          restoreReadingAnchor(editor.view, anchor, tr.mapping);
+        }
       },
       selectAround: (kind) => Boolean(editor && !editor.isDestroyed && selectAround(editor.view, undefined, kind)),
       // Format › Navigare după stil (aplicația de referință §17.4.1). All four read the caret position at
@@ -507,7 +549,7 @@ const Editor = forwardRef(function Editor(
         const before = state.doc.cut(0, from);
         const after = state.doc.cut(from);
         return {
-          before: getHTMLFromFragment(before.content, editor.schema),
+          before: storedTitlePrefix.current + getHTMLFromFragment(before.content, editor.schema),
           after: getHTMLFromFragment(after.content, editor.schema),
           title,
         };
@@ -740,9 +782,7 @@ const Editor = forwardRef(function Editor(
             }}
           />
         ))}
-        <h2 className="doc-title" onClick={onTitleClick}>
-          {title}
-        </h2>
+        <DocumentTitle title={title} editor={editor} onTitleClick={onTitleClick} />
         {readOnly && <p className="hint">{i18nT('ui.editor.doar_citire')}</p>}
         {showFormatFind && <FormatFind editor={editor} styles={styles} onClose={() => { setShowFormatFind(false); editor.commands.focus(); }} />}
         {view.ruler && !readOnly && !compact && <Ruler editor={editor} zoom={1} />}

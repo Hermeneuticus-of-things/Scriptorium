@@ -47,6 +47,26 @@ describe('Pneuma Sofer MCP server', () => {
     );
   });
 
+
+  it('renames one canonical title through MCP without rewriting the legacy body', async () => {
+    const created = await call('create_document', { title: 'Antet vechi', content: 'Proza de probă.' });
+    const body = '<h1>Antet vechi</h1><p>Proza de probă.</p><h2>Secțiune internă</h2>';
+    await call('write_document', { id: created.id, format: 'html', content: body });
+    const before = await call('list_snapshots', { id: created.id });
+    await call('set_metadata', { id: created.id, title: 'Antet curent', synopsis: 'Sinopsis păstrat' });
+    const read = await call('read_document', { id: created.id, format: 'html' });
+    expect(read).toMatchObject({ title: 'Antet curent', content: body, synopsis: 'Sinopsis păstrat' });
+    expect(read.path).toContain('Antet curent');
+    expect(store.readDoc(dir, created.id)).toBe(body);
+    expect(await call('list_snapshots', { id: created.id })).toEqual(before);
+    const out = path.join(tmp, 'titlu-canonic.html');
+    await call('compile', { format: 'html', output_path: out, ids: [created.id], toc: true });
+    const compiled = fs.readFileSync(out, 'utf8');
+    expect(compiled).not.toContain('Antet vechi');
+    expect(compiled).toContain('Antet curent');
+    expect(compiled).toContain('Secțiune internă');
+    expect(compiled).toContain('Proza de probă.');
+  }, 30000);
   it('reads, writes (with snapshot and log), comments, lints and compiles', async () => {
     const info = await call('project_info');
     expect(info.title).toBe('Drumul');

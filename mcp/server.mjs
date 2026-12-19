@@ -40,6 +40,7 @@ const readPeers = (files) => {
 
 const require = createRequire(import.meta.url);
 const store = require('../lib/store.cjs');
+const { titleRenamePatch } = require('../lib/documentTitle.mjs');
 const compile = require('../lib/compile.cjs');
 const history = require('../lib/history.cjs');
 const compileFormats = require('../lib/compileFormats.cjs');
@@ -552,8 +553,8 @@ tool(
     if (n.root) throw new Error('Rădăcinile nu au metadate editabile.');
     if (input.label !== undefined && !p.labels.some((l) => l.name === input.label)) throw new Error(`Etichetă necunoscută. Disponibile: ${p.labels.map((l) => l.name).join(', ')}`);
     if (input.status !== undefined && !p.statuses.includes(input.status)) throw new Error(`Status necunoscut. Disponibile: ${p.statuses.join(', ')}`);
-    patch = {};
-    for (const [k, v] of [['title', input.title], ['synopsis', input.synopsis], ['label', input.label], ['status', input.status], ['keywords', input.keywords], ['includeInCompile', input.include_in_compile], ['target', input.target]]) {
+    patch = input.title === undefined ? {} : titleRenamePatch(n, input.title, store.readDoc(dir, input.id));
+    for (const [k, v] of [['synopsis', input.synopsis], ['label', input.label], ['status', input.status], ['keywords', input.keywords], ['includeInCompile', input.include_in_compile], ['target', input.target]]) {
       if (v !== undefined) patch[k] = v;
     }
     if (input.custom) patch.custom = { ...(n.custom || {}), ...input.custom };

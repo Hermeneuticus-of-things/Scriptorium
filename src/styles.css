@@ -155,7 +155,7 @@ textarea { resize: vertical; width: 100%; }
 .format-bar .sep { width: 1px; background: var(--line); margin: 0 var(--sp-1); }
 .format-bar button { min-width: var(--ctl-lg); min-height: var(--ctl-lg); }
 .page { max-width: var(--editor-page-width, 62em); width: 100%; margin: 24px auto 40vh; padding: 40px 56px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 4px rgba(0,0,0,.05); }
-.doc-title { margin: 0 0 1em; font-weight: 500; color: var(--muted); font-size: 15px; }
+.doc-title { margin: 0 0 0.9em; font-weight: 700; color: inherit; font-size: 1.25em; line-height: 1.25; overflow-wrap: anywhere; }
 .prose .ProseMirror { outline: none; min-height: 50vh; padding: var(--ed-pad-y, 24px) var(--ed-pad-x, 48px); font-family: var(--editor-font, Georgia, 'Times New Roman', serif); font-size: var(--editor-font-size); line-height: var(--editor-line-height, 1.5); }
 .prose .ProseMirror p { text-indent: var(--para-indent, 0); margin-bottom: var(--para-spacing, .6em); }
 /* Lists and quotes keep their own typography: no automatic first-line indent. */

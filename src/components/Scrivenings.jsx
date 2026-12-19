@@ -29,6 +29,7 @@ export default function Scrivenings({ title, folder, sections, docs, settings, r
             compact
             html={docs[n.id] || ''}
             title={n.title}
+            canonicalTitleNode={n}
             readOnly={readOnlyIds.has(n.id)}
             smartQuotes={settings.smartQuotes !== false}
             typewriter={settings.typewriter}
