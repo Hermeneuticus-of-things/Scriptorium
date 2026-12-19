@@ -290,6 +290,15 @@ export default function App({ api: apiProp }) {
   const [project, setProject] = useState(null);
   const [docsState, setDocs] = useState({}); // id -> html cache (main text)
   const [reviewPanel, setReviewPanel] = useState(null);
+  const [compactReview, setCompactReview] = useState(() => globalThis.matchMedia?.('(max-width: 1180px)').matches ?? false);
+  useEffect(() => {
+    const media = globalThis.matchMedia?.('(max-width: 1180px)');
+    if (!media) return undefined;
+    const update = () => setCompactReview(media.matches);
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [reviewSelection, setReviewSelection] = useState(null);
   const [auditReturn, setAuditReturn] = useState(null);
   const auditReturnRef = useRef(null);
@@ -3558,10 +3567,24 @@ export default function App({ api: apiProp }) {
   };
   const activeHandle = () => editorRefs.current.get(activeId.current) || editorRefs.current.get(selectedId);
   // T1 — navigarea din tastatură între panouri (docs/audit/scrivener3, Anexa A.6).
-  const focusState = () => ({ hideBinder, splitOpen: Boolean(splitId), showInspector: showInspector || (showResearch && dir), showAi: showAi && aiEnabled });
+  const reviewTakesSide = Boolean(compactReview && reviewPanel && !composition);
+  const openInspector = () => {
+    if (reviewTakesSide) setReviewPanel(null);
+    setShowInspector(true);
+  };
+  const toggleInspector = () => {
+    if (reviewTakesSide) openInspector();
+    else setShowInspector(value => !value);
+  };
+  const focusState = () => ({ hideBinder, splitOpen: Boolean(splitId), showInspector: !reviewTakesSide && (showInspector || (showResearch && dir)), showAi: showAi && aiEnabled });
   const focusPane = (target) => {
     if (target === 'binder' && hideBinder) setHideBinder(false);
-    if (target === 'inspector' && !showInspector && !(showResearch && dir)) setShowInspector(true);
+    if (target === 'inspector' && (reviewTakesSide || (!showInspector && !(showResearch && dir)))) {
+      openInspector();
+      focusTargetRef.current = target;
+      requestAnimationFrame(() => applyFocus(target, { root: document }));
+      return;
+    }
     if (target === 'ai' && !showAi) setShowAi(true);
     if (target === 'split' && !splitId) return; // split inexistent → fără efect (nu-l inventăm)
     focusTargetRef.current = target;
@@ -3800,7 +3823,7 @@ export default function App({ api: apiProp }) {
     ['view', 'zoomReset', tr('cmd.zoomReset'), () => setZoom(100)],
     ['view', 'pageFull', tr('cmd.pageFull'), () => setEditorView({ ...editorView, fullWidth: !editorView.fullWidth })],
     ['view', 'composition', tr('cmd.composition'), () => { setView('editor'); setComposition((c) => !c); }],
-    ['view', 'toggleInspector', tr('cmd.toggleInspector'), () => setShowInspector((v) => !v)],
+    ['view', 'toggleInspector', tr('cmd.toggleInspector'), toggleInspector],
     ['view', 'toggleBinder', tr('cmd.toggleBinder'), () => setHideBinder((v) => !v)],
     ['document', 'split', tr('cmd.split'), () => splitDocument(false)],
     ['view', 'quickRef', tr('cmd.quickRef'), () => selected && !selected.root && openQuickRef(selected.id)],
@@ -4107,7 +4130,7 @@ export default function App({ api: apiProp }) {
 
   // Top toolbar from the customizable registry (src/lib/toolbars.js).
   const TB_ICONS = { back: BackIcon, forward: ForwardIcon, compile: CompileIcon, compose: ComposeIcon, inspector: InspectorIcon, split: SplitIcon, binder: BinderIcon, search: SearchIcon, add: AddIcon, snapshot: SnapshotIcon, bookmark: BookmarkIcon, notes: NotesIcon };
-  const tbOn = { inspector: showInspector, binder: !hideBinder, splitEditor: Boolean(splitId), composition };
+  const tbOn = { inspector: showInspector && !reviewTakesSide, binder: !hideBinder, splitEditor: Boolean(splitId), composition };
   const tbDisabled = { back: nav.index <= 0, forward: nav.index >= nav.stack.length - 1 };
   const renderTopItem = (id, i) => {
     if (id === 'sep') return <span key={`sep${i}`} className="tb-sep" role="separator" />;
@@ -4287,7 +4310,7 @@ export default function App({ api: apiProp }) {
         </label>
       </header>
 
-      <div className="main">
+      <div className="main" data-compact-review={reviewTakesSide || undefined}>
         {!hideBinder && !composition && (<>
         <div
           className={`binder-col ${fileDrop ? 'file-drop' : ''}`}

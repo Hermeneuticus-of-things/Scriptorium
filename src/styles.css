@@ -1005,4 +1005,9 @@ details.set-acc[open] > summary { color: var(--text); margin-bottom: var(--sp-1)
 .editorial-review-drawer { width:min(var(--editorial-drawer-width),43vw); flex:0 0 min(var(--editorial-drawer-width),43vw); overflow:auto; padding: var(--sp-3); border-inline-start:1px solid var(--line); background:var(--panel); }
 .editorial-review-heading { position:sticky; top:0; z-index:2; background:var(--panel); display:flex; align-items:center; justify-content:space-between; margin-block-end: 8px; }
 .editorial-review-drawer textarea { min-width:0; max-width:100%; }
+/* Narrow review gives the editor priority. Inspector stays mounted; choosing it trades the side slot back. */
+.main[data-compact-review] > .side,
+.main[data-compact-review] > .resizer:has(+ .side) { display:none; }
+.main[data-compact-review] > .binder-col { max-width:min(260px,28vw); }
+.main[data-compact-review] > .workspace .page { padding-inline:var(--sp-3); }
 [data-audit-passage] { box-shadow:inset 0 -2px var(--accent,#c8862d); background:color-mix(in srgb,var(--accent,#c8862d) 13%,transparent); }

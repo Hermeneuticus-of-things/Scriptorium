@@ -84,6 +84,7 @@ async function selectParagraph(page, editor, value) {
       env, cwd: root, timeout: 60000,
     });
     const page = await app.firstWindow({ timeout: 30000 });
+    await page.setViewportSize({ width: 1024, height: 740 });
     const paths = await app.evaluate(({ app }) => [app.getPath('userData'), app.getPath('appData')]);
     assert.deepEqual(paths.map(x => path.resolve(x)), [profile, appData], 'Unsafe test profile or lock directory');
     if (process.argv.includes('--preflight')) {
@@ -117,7 +118,26 @@ async function selectParagraph(page, editor, value) {
     assert.match(await passage.locator('[data-reading-changes-before]').innerText(), new RegExp(previous));
     assert.match(await passage.locator('[data-reading-changes-after]').innerText(), new RegExp(current));
     await passage.locator('[data-reading-changes-open]').click();
-    await editor.getByText(current, { exact: true }).waitFor();
+    const navigated = editor.getByText(current, { exact: true });
+    await navigated.waitFor({ state: 'visible' });
+    const inspector = page.locator('[data-focus-pane=inspector]');
+    await inspector.waitFor({ state: 'hidden' });
+    assert((await navigated.boundingBox()).width > 120, 'Review squeezed the editor to an unreadable width');
+    const inspectorToggle = page.locator('[data-tb=inspector]');
+    await inspectorToggle.click();
+    await inspector.waitFor({ state: 'visible' });
+    await changes.waitFor({ state: 'hidden' });
+    await navigated.waitFor({ state: 'visible' });
+
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await changesToggle.click();
+    await changes.waitFor({ state: 'visible' });
+    await inspector.waitFor({ state: 'visible' });
+    await navigated.waitFor({ state: 'visible' });
+    await page.setViewportSize({ width: 1024, height: 740 });
+    await inspector.waitFor({ state: 'hidden' });
+    await navigated.waitFor({ state: 'visible' });
+    console.log('PASS review keeps editor visible at 1024px, Inspector can take the side slot, all panes at 1400px');
     await passage.locator('[data-reading-changes-restore]').click();
     await passage.locator('[data-reading-changes-confirm]').click();
     await editor.getByText(previous, { exact: true }).waitFor();
