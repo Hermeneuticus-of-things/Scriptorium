@@ -3825,7 +3825,7 @@ export default function App({ api: apiProp }) {
     ['project', 'projectSettings', tr('cmd.projectSettings'), () => setDialog('projectSettings')],
     ['project', 'targets', tr('cmd.targets'), () => setFloats((f) => ({ ...f, targets: !f.targets }))],
     ['project', 'stats', tr('cmd.stats'), () => openProjectStatistics()],
-    ['project', 'wordFrequency', tr('ui.statisticsDialog.frecventa_cuvintelor'), () => openProjectStatistics('wordFrequency')],
+    ['project', 'wordFrequency', tr('cmd.wordFrequency'), () => openProjectStatistics('wordFrequency')],
     // P10 2026-10-31 (owner X6): textStats unified into Statistici… — the live selection window opens from the dialog.
     ['project', 'keywords', tr('cmd.keywords'), () => setDialog('keywords')],
     ['project', 'history', tr('cmd.history'), async () => {

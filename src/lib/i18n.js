@@ -23,7 +23,7 @@ const ro = {
   'group.insert': 'Inserare', 'menu.find': 'Găsește', 'menu.goTo': 'Mergi la', 'menu.scriptMode': 'Mod scenariu',
   'cmd.findNext': 'Găsește următorul', 'cmd.findPrev': 'Găsește anteriorul', 'cmd.findUseSel': 'Folosește selecția pentru căutare', 'cmd.findFormat': 'Caută după formatare…',
   // commands
-  'cmd.save': 'Salvează acum', 'cmd.compile': 'Compilează…', 'cmd.import': 'Importă Word / text / Markdown…',
+  'cmd.wordFrequency': 'Frecvența cuvintelor', 'cmd.save': 'Salvează acum', 'cmd.compile': 'Compilează…', 'cmd.import': 'Importă Word / text / Markdown…',
   'cmd.importFiles': 'Importă fișiere (RTF, ODT, HTML, Fountain, media)…', 'cmd.importOpml': 'Importă OPML…',
   'cmd.importWeb': 'Importă pagină web…', 'cmd.exportFiles': 'Exportă documente / OPML / CSV…', 'cmd.saveAs': 'Salvează ca…',
   'cmd.nameGen': 'Generator de nume…', 'cmd.scratchpad': 'Ciorne (Scratchpad)', 'cmd.speech': 'Mini-player voce: dictare și citire',
@@ -288,7 +288,7 @@ const en = {
   'menu.aiSelection': 'AI on selection', 'menu.aiBook': 'AI on the whole book',
   'group.insert': 'Insert', 'menu.find': 'Find', 'menu.goTo': 'Go to', 'menu.scriptMode': 'Script mode',
   'cmd.findNext': 'Find next', 'cmd.findPrev': 'Find previous', 'cmd.findUseSel': 'Use selection for find', 'cmd.findFormat': 'Find by formatting…',
-  'cmd.save': 'Save now', 'cmd.compile': 'Compile…', 'cmd.import': 'Import Word / text / Markdown…',
+  'cmd.wordFrequency': 'Word frequency', 'cmd.save': 'Save now', 'cmd.compile': 'Compile…', 'cmd.import': 'Import Word / text / Markdown…',
   'cmd.importFiles': 'Import files (RTF, ODT, HTML, Fountain, media)…', 'cmd.importOpml': 'Import OPML…',
   'cmd.importWeb': 'Import web page…', 'cmd.exportFiles': 'Export documents / OPML / CSV…', 'cmd.saveAs': 'Save as…',
   'cmd.nameGen': 'Name generator…', 'cmd.scratchpad': 'Scratchpad', 'cmd.speech': 'Voice mini-player: dictation and read aloud',

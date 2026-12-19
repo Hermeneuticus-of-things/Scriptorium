@@ -16,7 +16,7 @@ describe('Proiect menu without cross-menu duplicates', () => {
     }
   });
   it('keeps the project-only entries', () => {
-    for (const k of ["tr('cmd.keywords')", "tr('cmd.history')", "tr('cmd.targets')", "tr('cmd.stats')"]) expect(live).toContain(k);
+    for (const k of ["tr('cmd.keywords')", "tr('cmd.history')", "tr('cmd.targets')"]) expect(live).toContain(k);
   });
   it('the removed doors still exist in their primary menus', () => {
     expect(app).toContain("['file', 'compile', tr('cmd.compile')");
@@ -30,10 +30,11 @@ describe('Proiect menu without cross-menu duplicates', () => {
 });
 
 describe('P10: stats and textStats unified', () => {
-  it('only one statistics command in the Proiect group', () => {
-    expect(app).toContain("['project', 'stats', tr('cmd.stats'), () => setDialog('stats')]");
+  it('opens one statistics dialog from two clear entry points', () => {
+    expect(app).toContain("['project', 'stats', tr('cmd.stats'), () => openProjectStatistics()]");
     expect(app).not.toContain("['project', 'textStats'");
-    expect((live.match(/cmd\.(stats|textStats)'/g) || [])).toEqual(["cmd.stats'"]);
+    expect(app).toContain("['project', 'wordFrequency', tr('cmd.wordFrequency'), () => openProjectStatistics('wordFrequency')]");
+    expect((live.match(/cmd\.(stats|textStats|wordFrequency)'/g) || [])).toEqual([]);
   });
   it('the statistics dialog opens the live selection window', () => {
     expect(app).toContain("onLiveText={() => { setDialog(null); setFloats((f) => ({ ...f, ts: true })); }}");
