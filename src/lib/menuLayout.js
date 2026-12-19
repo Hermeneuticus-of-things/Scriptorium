@@ -118,6 +118,52 @@ export function gotoItems(tree, { go, favorite = '★', skip = () => false } = {
   return favs.length ? [...favs, '-', ...out] : out;
 }
 
+// Visual bands in existing top-level menus. null keeps unknown actions in source order.
+const WORKFLOW_BANDS = {
+  project: [
+    ['newText', 'newFolder', 'projectSettings', 'team'],
+    ['keywords', 'keywordsHud', 'projectNotes', 'bookmarks', 'bookmarkAdd', 'codex', 'autoCompleteList'],
+    null,
+    ['targets', 'stats', 'wordFrequency', 'history'],
+  ],
+  document: [
+    ['findDoc', 'split', 'splitTitle', 'merge', 'setSelTextAsTitle', 'clearTitle'],
+    null,
+    ['menu.snapshots', 'snapshot', 'snapshotTitled', 'snapshotSelection', 'snapshotManager'],
+  ],
+  edit: [
+    null,
+    ['ui.menu.selectAll', 'menu.select', 'selectWord', 'selectSentence', 'selectParagraph', 'selectWithSubdocs'],
+    ['menu.find', 'findDoc', 'findNext', 'findPrev', 'findUseSel', 'findProject', 'findFormat', 'advSearch', 'quickSearch'],
+  ],
+  view: [
+    ['viewEditor', 'viewCorkboard', 'viewOutline', 'menu.bookViews', 'viewTimeline', 'viewRelations', 'viewPacing'],
+    ['menu.reading', 'linguisticFocus', 'dialogueFocus', 'menu.scrivenings', 'scrivSelection', 'scrivCollection', 'scrivTitles', 'scrivSeparators',
+      'menu.page', 'pageViewSetup', 'pageFull', 'menu.zoom', 'zoomIn', 'zoomOut', 'zoomReset', 'menu.textLook'],
+    null,
+  ],
+};
+
+function orderWorkflow(group, items, commands, label) {
+  const bands = WORKFLOW_BANDS[group];
+  if (!bands) return items;
+  const remaining = new Set(items.filter(entry => entry && entry !== '-'));
+  const selectedBands = bands.map(band => band && band.flatMap(key => {
+    const translated = label(key.includes('.') ? key : 'cmd.' + key);
+    const matches = [];
+    for (const entry of remaining) {
+      // Older renderer-provided extras have labels, but no id. Match exact localized strings.
+      const identity = entry.commandId || entry.id || entry.menuKey;
+      const match = identity ? identity === key : entry.label === translated || entry.label === commands[key]?.label;
+      if (match) { matches.push(entry); remaining.delete(entry); }
+    }
+    return matches;
+  }));
+  return selectedBands.flatMap(band => [
+    ...(band || tidy(items.filter(entry => entry === '-' || remaining.has(entry)))), '-',
+  ]);
+}
+
 function tidy(items) {
   const out = [];
   for (const it of items) {
@@ -152,7 +198,7 @@ export function buildMenuLayout(commands, { item, label, extras = {}, after = {}
       members.forEach((m) => done.add(m));
       const add = (append[def[0]] || []).filter(Boolean);
       if (members.length === 1 && !add.length) out.push(item(members[0]));
-      else out.push({ label: label(def[0]), submenu: tidy([...add, ...(add.length ? ['-'] : []), ...members.map(item)]) });
+      else out.push({ menuKey: def[0], label: label(def[0]), submenu: tidy([...add, ...(add.length ? ['-'] : []), ...members.map(item)]) });
     }
     return out;
   };
@@ -168,7 +214,7 @@ export function buildMenuLayout(commands, { item, label, extras = {}, after = {}
       const sub = gotoItems(goto.tree, goto);
       if (sub.length) items = [{ label: label('menu.goTo'), submenu: sub }, ...items];
     }
-    return { group: g, label: label(`group.${g}`), items: tidyMenuItems(tidy(items)) };
+    return { group: g, label: label(`group.${g}`), items: tidyMenuItems(tidy(orderWorkflow(g, items, commands, label))) };
   }).filter((m) => m.items.length);
 }
 
