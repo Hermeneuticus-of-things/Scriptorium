@@ -36,7 +36,9 @@ jobs:
       - name: Unit tests
         run: |
           npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --test tests/update-handlers.integration.cjs mcp/correctionBatch.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/e2e/mcp-exact-passage.cjs
 
       # The real app on Windows: paths with drive letters and backslashes, file locks,
@@ -44,6 +46,7 @@ jobs:
       - name: E2E (real Electron app)
         run: |
           npm install --no-save playwright@1.63.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run test:e2e
 
       - name: Package app and portable
