@@ -93,6 +93,7 @@ const NEW_READ_TOOLS = (ctx) => ({
 // Every renderer API (electron/preload.cjs) is either reachable over MCP (tool name) or GUI-only
 // (reason). A new preload function makes this test fail until it is listed here.
 const PRELOAD_COVERAGE = {
+  restoreReviewedPassage: 'gui: restores an exact passage after the reader confirms an on-screen comparison; the local reading baseline is not an MCP resource',
   onServicesChanged: 'gui:reactive service configuration notification, not a business operation',
   onWindowCloseRequest: 'gui: cererea de închidere a ferestrei, cu alegere explicită Save/Discard/Cancel',
   windowCloseResponse: 'gui: răspunsul confirmării de închidere; nu este comandă de agent',

@@ -34,6 +34,7 @@
   --context-min-width: 200px;
   --settings-content-width: 520px;
   --quickref-content-width: 420px;
+  --editorial-drawer-width: 340px;
   --quickref-min-width: 320px;
   --quickref-min-height: 180px;
   --compile-content-width: 1100px; /* three working columns; collapses to viewport minus gutters */
@@ -1001,7 +1002,7 @@ details.set-acc[open] > summary { color: var(--text); margin-bottom: var(--sp-1)
   background: var(--paper); border-top: 1px solid var(--line); z-index: 3; }
 
 /* Editorial review side rail. */
-.editorial-review-drawer { width:min(340px,43vw); flex:0 0 min(340px,43vw); overflow:auto; padding: 12px; border-inline-start:1px solid var(--line); background:var(--panel); }
+.editorial-review-drawer { width:min(var(--editorial-drawer-width),43vw); flex:0 0 min(var(--editorial-drawer-width),43vw); overflow:auto; padding: var(--sp-3); border-inline-start:1px solid var(--line); background:var(--panel); }
 .editorial-review-heading { position:sticky; top:0; z-index:2; background:var(--panel); display:flex; align-items:center; justify-content:space-between; margin-block-end: 8px; }
 .editorial-review-drawer textarea { min-width:0; max-width:100%; }
 [data-audit-passage] { box-shadow:inset 0 -2px var(--accent,#c8862d); background:color-mix(in srgb,var(--accent,#c8862d) 13%,transparent); }
