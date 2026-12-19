@@ -18,6 +18,7 @@ import { htmlToManuscript, lint, manuscriptToHtml, profileFor, reattach, summari
 import { styleCss, stylesOf } from '../src/lib/styles.js';
 import { projectNoteTabs } from '../src/lib/projectNotes.js';
 import { registerFullTools } from './fullTools.mjs';
+import { registerExactPassageTools } from './exactPassage.mjs';
 import { diffParagraphs } from '../src/lib/authorText.js';
 import { AGENT, logRow, readPeers as readPeersRaw, seenTimes } from '../src/lib/team.js';
 
@@ -42,6 +43,7 @@ const require = createRequire(import.meta.url);
 const store = require('../lib/store.cjs');
 const { titleRenamePatch } = require('../lib/documentTitle.mjs');
 const compile = require('../lib/compile.cjs');
+const { inspectCompile } = require('../lib/inspectCompile.cjs');
 const history = require('../lib/history.cjs');
 const compileFormats = require('../lib/compileFormats.cjs');
 const teamStore = require('../lib/teamStore.cjs');
@@ -103,6 +105,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--token' && args[i + 1]) httpToken = args[++i];
 }
 for (const p of (process.env.SCRIBNER_PROJECTS || '').split(path.delimiter).filter(Boolean)) projects.push(path.resolve(p));
+const explicitlyScoped = new Set(projects);
 // No --project: the projects in Pneuma Sofer's recent list (on this computer), so one general command
 // works for everyone and names no book. Missing folders are skipped.
 if (!projects.length) {
@@ -283,7 +286,7 @@ function anonymizer() {
   return anon;
 }
 
-function tool(name, description, shape, handler, { writes = false, global = false } = {}) {
+function tool(name, description, shape, handler, { writes = false, global = false, handlerAudit = false, strictScope = false } = {}) {
   // Hints for the client's approval gates: reads run freely, changes ask, and the ones that remove
   // or overwrite text are marked destructive (they still take a snapshot or backup first).
   const annotations = {
@@ -295,14 +298,17 @@ function tool(name, description, shape, handler, { writes = false, global = fals
   server.registerTool(name, { title: name, description, inputSchema: shape, annotations }, async (input) => {
     try {
       if (writes) requireWritable();
-      const dir = global ? null : projectDir(input.project);
+      const dir = strictScope
+        ? [...explicitlyScoped].find(p => p === path.resolve(input.project))
+        : global ? null : projectDir(input.project);
+      if (strictScope && !dir) throw new Error('Project is outside the explicit scope.');
       if (writes && dir) for (const id of [input.id, ...(Array.isArray(input.ids) && name !== 'replace' ? input.ids : [])]) assertUnlocked(dir, id);
       // Moving or trashing a folder moves the locked documents inside it too.
       if (writes && dir && /^(trash_item|move_item|merge_documents|empty_trash)$/.test(name)) assertSubtreeUnlocked(dir, name === 'empty_trash' ? [store.loadProject(dir, { readOnly: true }).tree.find((n) => n.root === 'trash')?.id] : [input.id, ...(Array.isArray(input.ids) ? input.ids : [])]);
       const an = anonymizer();
       const args = an ? an.hydrate(input) : input; // tokens the agent sends back become real names here
       const result = await handler(dir, args);
-      if (writes) log(dir || (result && typeof result === 'object' && result.dir) || projects[0], name, args, result);
+      if (writes && !handlerAudit) log(dir || (result && typeof result === 'object' && result.dir) || projects[0], name, args, result);
       const out = text(result);
       if (an) out.content = out.content.map((c) => (c.type === 'text' ? { ...c, text: an.pack(c.text) } : c));
       return out;
@@ -373,6 +379,8 @@ const server = new McpServer(
       'Pneuma Sofer: program de scris cărți lungi. Unelte pentru proiectele .scribner date la pornire sau din lista recentă (argumentul project = numele sau calea; project_info, list_binder, read_document, write_document, search, compile…). Un proiect aplicația de referință (.scriv) se citește pe loc cu scriv_outline și scriv_read sau se importă cu import_scriv. Fiecare scriere face întâi un snapshot.',
   },
 );
+
+registerExactPassageTools({ tool, z, store, scoped: dir => explicitlyScoped.has(dir), anonymized: () => anonymizeOn, assertUnlocked });
 
 tool('project_info', 'Titlul, autorul, țintele, etichetele, statusurile, profilul editorial și numărul de cuvinte al proiectului.', { project }, (dir) => {
   const p = load(dir);
@@ -772,39 +780,47 @@ tool('restore_snapshot', 'Restaurează un snapshot (textul curent e salvat înt�
 // Every Compile output the app has except PDF (rendered by Electron's Chromium): "print"
 // gives the print-ready HTML the PDF is made from.
 const COMPILE_FORMATS = [...Object.keys(compile.OUTPUT_FORMATS).filter((f) => f !== 'pdf'), 'print'];
+const COMPILE_INPUT = {
+  project,
+  format: z.enum(COMPILE_FORMATS),
+  format_id: z.string().optional().describe('Formatul de Compile (preset, global sau al proiectului)'),
+  collection_id: z.string().optional().describe('Doar documentele colecției'),
+  root_id: z.string().optional().describe('Doar acest dosar'),
+  ids: z.array(z.string()).optional().describe('Doar aceste documente'),
+  title_page: z.boolean().optional(),
+  toc: z.boolean().optional(),
+  track_changes: z.boolean().optional().describe('DOCX: reviziile rămân urmărite'),
+};
+
+function compileOptions(dir, p, { format, format_id, collection_id, root_id, ids, title_page, toc, track_changes }) {
+  const styles = stylesOf(p);
+  const opts = { styles, styleCss: styleCss(styles, 'body'), projectDir: dir };
+  if (format_id) {
+    if (!compileFormats.findFormat(p, format_id)) throw new Error(`Format de Compile necunoscut: ${format_id}`);
+    opts.formatId = format_id;
+  }
+  if (collection_id) {
+    if (!(p.collections || []).some((c) => c.id === collection_id)) throw new Error(`Colecție inexistentă: ${collection_id}`);
+    opts.collectionId = collection_id;
+  }
+  if (root_id) opts.rootId = nodeOrThrow(p, root_id).id;
+  if (ids) opts.ids = ids.map((id) => nodeOrThrow(p, id).id);
+  if (title_page !== undefined) opts.titlePage = title_page;
+  if (toc !== undefined) opts.toc = toc;
+  if (track_changes && format === 'docx') Object.assign(opts, { trackChanges: true, trackAuthor: p.author || '' });
+
+  return opts;
+}
+
 tool(
   'compile',
   'Compilează manuscrisul (Manuscris, cu Include în Compile) în docx | epub | html | rtf | odt | md | mmd | txt | fountain | fdx | tex | print (HTML pentru tipar/PDF), cu formatul de Compile ales (list_compile_formats), opțional doar o colecție, un dosar sau anumite documente. Fișierul se scrie lângă proiect sau la output_path.',
-  {
-    project,
-    format: z.enum(COMPILE_FORMATS),
-    output_path: z.string().optional(),
-    format_id: z.string().optional().describe('Formatul de Compile (preset, global sau al proiectului)'),
-    collection_id: z.string().optional().describe('Doar documentele colecției'),
-    root_id: z.string().optional().describe('Doar acest dosar'),
-    ids: z.array(z.string()).optional().describe('Doar aceste documente'),
-    title_page: z.boolean().optional(),
-    toc: z.boolean().optional(),
-    track_changes: z.boolean().optional().describe('DOCX: reviziile rămân urmărite'),
-  },
-  async (dir, { format, output_path, format_id, collection_id, root_id, ids, title_page, toc, track_changes }) => {
+  { ...COMPILE_INPUT, output_path: z.string().optional() },
+  async (dir, input) => {
+    const { format, output_path } = input;
     const p = load(dir);
     const read = (id) => store.readDoc(dir, id);
-    const styles = stylesOf(p);
-    const opts = { styles, styleCss: styleCss(styles, 'body'), projectDir: dir };
-    if (format_id) {
-      if (!compileFormats.findFormat(p, format_id)) throw new Error(`Format de Compile necunoscut: ${format_id}`);
-      opts.formatId = format_id;
-    }
-    if (collection_id) {
-      if (!(p.collections || []).some((c) => c.id === collection_id)) throw new Error(`Colecție inexistentă: ${collection_id}`);
-      opts.collectionId = collection_id;
-    }
-    if (root_id) opts.rootId = nodeOrThrow(p, root_id).id;
-    if (ids) opts.ids = ids.map((id) => nodeOrThrow(p, id).id);
-    if (title_page !== undefined) opts.titlePage = title_page;
-    if (toc !== undefined) opts.toc = toc;
-    if (track_changes && format === 'docx') Object.assign(opts, { trackChanges: true, trackAuthor: p.author || '' });
+    const opts = compileOptions(dir, p, input);
     const data = await compile.compile(p, read, format, opts);
     const ext = format === 'print' ? 'html' : compile.OUTPUT_FORMATS[format].ext;
     const out = outsideProjects(output_path ? path.resolve(output_path) : path.join(path.dirname(dir), `${p.title.replace(/[<>:"/\\|?*]/g, '_')}.${ext}`));
@@ -812,6 +828,16 @@ tool(
     return `Compilat: ${out}`;
   },
   { writes: true },
+);
+
+tool(
+  'inspect_compile',
+  'Manifest fără scriere: aceleași opțiuni și selecție ca în compile. Compară titlul binderului, antetul sursă, antetul rezultat și intrarea generată în cuprins; hash SHA-256 al HTML-ului sursă pentru fiecare unitate.',
+  COMPILE_INPUT,
+  (dir, input) => {
+    const p = load(dir);
+    return inspectCompile(p, (id) => store.readDoc(dir, id), input.format, compileOptions(dir, p, input));
+  },
 );
 
 tool('writing_history', 'Istoricul scrisului pe zile (cuvinte în manuscris și în tot proiectul).', { project }, (dir) => history.summarize(history.readHistory(dir)));

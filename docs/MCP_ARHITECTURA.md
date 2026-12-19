@@ -46,3 +46,34 @@ Implementare: `lib/anonymize.cjs`; test: `tests/mcpAnonymize.test.js`.
 
 - `tests/mcp*.test.js`: unelte, rezumat de securitate, prin rețea, anonimizare.
 - `mcp/eval/`: o carte de test și 10 întrebări pentru un agent real; `tests/mcpEval.test.js` confirmă că fiecare răspuns se găsește cu uneltele de citire.
+
+## Editarea exactă a unui pasaj din manuscris
+
+Noile unelte folosesc numai proiecte declarate explicit prin `--project` sau
+`SCRIBNER_PROJECTS`. Specifică în `project` calea absolută și ID-ul unui document text din
+Manuscris. O intrare în lista recentă, singură, nu acordă acces acestor unelte.
+Serverul funcționează local prin stdio, fără a lansa interfața Pneuma Sofer.
+
+1. `passage_document_revision` returnează doar ID, SHA-256 al octeților nativi
+   și dimensiunea. Pentru a citi pasajul în mod explicit folosește uneltele de
+   citire existente. Niciuna dintre cele trei unelte de mai jos nu returnează proza.
+2. `preview_exact_passage` primește `expected_sha256`, `old_fragment` și
+   `new_fragment`. Cere o singură apariție literală și întoarce
+   `proposed_sha256`. Nu scrie pe disc și nu deschide un proiect în aplicație.
+3. După ce editorul aprobă schimbarea, `apply_exact_passage` primește aceleași
+   argumente și `proposed_sha256`. Verifică iar revizia, unicitatea și blocările
+   înainte de a scrie. Salvează un snapshot nativ, verifică recitirea și lasă în
+   `agent-log.jsonl` doar metadate. Pentru revenire există `restore_snapshot`.
+
+Pasajul trebuie să se afle într-un singur nod de text HTML. Sunt excluse
+ancorele din atribute, comentarii HTML, entități și fragmentele care traversează
+marcaje. Textul nou este escapat; marcajele și comentariile editoriale din jur
+rămân intacte. Limite: 8.192 caractere per fragment și 16 MiB per document UTF-8.
+Nu sunt acceptate potriviri aproximative, loturi sau completări sugerate automat.
+`--read-only` permite revizia și planul, nu aplicarea; modul anonimizat refuză
+aceste operații exacte. API-urile de citire și editare existente rămân neschimbate.
+
+Blocarea folosește protocolul nativ și nu coordonează programe externe care
+scriu direct pe disc. Un eveniment `prepared` fără `applied` cere verificarea
+reviziei curente și a snapshotului înaintea unei noi încercări. Un hash sau un
+plan nu reprezintă aprobarea persoanei; clientul trebuie să obțină aprobarea.

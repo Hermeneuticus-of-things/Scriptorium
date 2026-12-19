@@ -128,6 +128,7 @@ const PRELOAD_COVERAGE = {
   saveProject: 'set_metadata',
   readDoc: 'read_document',
   writeDoc: 'write_document',
+  restoreReviewedPassage: 'gui: restores an interactive reading checkpoint from the open window; MCP uses exact passage plans and native snapshots',
   takeSnapshot: 'take_snapshot',
   listSnapshots: 'list_snapshots',
   importScriv: 'import_scriv',
@@ -396,6 +397,9 @@ describe('MCP integral: tool list and coverage', () => {
     const expected = [...OLD_TOOLS, ...Object.keys(NEW_WRITE_TOOLS(ctx)), ...Object.keys(NEW_READ_TOOLS(ctx))];
     expect(names).toEqual(expect.arrayContaining(expected));
     // No tool without a test entry here: a new tool must be classified as read or write.
+    // The full isolation/read-only/disk protocol for these tools has its own stdio fixture.
+    expected.push('passage_document_revision', 'preview_exact_passage', 'apply_exact_passage');
+    expect(names).toEqual(expect.arrayContaining(expected));
     expect(names.filter((n) => !expected.includes(n))).toEqual([]);
     for (const t of tools) expect(t.description.length, t.name).toBeGreaterThan(20);
   });
