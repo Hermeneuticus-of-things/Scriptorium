@@ -150,9 +150,11 @@ async function selectParagraph(page, editor, value) {
       .filter(n => n.endsWith('.json')).map(n => JSON.parse(fs.readFileSync(path.join(dir,'snapshots',b.id,n),'utf8')));
     assert(savedSnapshot.some(entry => String(entry.html ?? '').includes(current)), 'Missing pre-restore snapshot');
     const beforeRejected = store.readDoc(dir,b.id);
+    // Electron opens the real path; Windows TEMP may carry an 8.3 alias (RUNNER~1).
+    const openedDir = fs.realpathSync.native(dir);
     const staleRestore = await page.evaluate(async ({ dir, id, stale, next }) =>
       window.api.restoreReviewedPassage(dir,id,stale,next),
-      { dir, id:b.id, stale:externalB, next:initialA });
+      { dir: openedDir, id:b.id, stale:externalB, next:initialA });
     assert.deepEqual(staleRestore, {ok:false, reason:'changed'});
     assert.equal(store.readDoc(dir,b.id),beforeRejected,'A stale review attempt overwrote the document');
     console.log('PASS Changes: baseline, external diff, precise navigation, snapshot and confirmed restore; stale preview denied');
