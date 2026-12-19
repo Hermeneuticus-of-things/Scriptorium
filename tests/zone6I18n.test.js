@@ -13,7 +13,9 @@ describe('Zone 6 i18n leftovers', () => {
       expect(uiRo[it.text], it.text).toBeTruthy();
       expect(uiEn[it.text], it.text).toBeTruthy();
     }
-    expect(TOP_ITEMS.find((i) => i.id === 'compile').text).toBe('ui.tb.compile');
+    expect(TOP_ITEMS.some((i) => i.id === 'compile')).toBe(false);
+    expect(src('src/App.jsx')).toContain("['file', 'compile', tr('cmd.compile')");
+    expect(src('src/lib/i18n.js').match(/'cmd\.compile':/g)).toHaveLength(2);
   });
   it('Z6-5: CompileDialog has no hardcoded column/option literals', () => {
     const s = src('src/components/CompileDialog.jsx');
