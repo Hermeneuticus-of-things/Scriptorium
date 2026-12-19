@@ -37,9 +37,16 @@ describe('normalizeList', () => {
   it('trims separators at the edges and doubled ones', () => {
     expect(normalizeList(['sep', 'a', 'sep', 'sep', 'b', 'sep'], [], known, known)).toEqual(['a', 'sep', 'b']);
   });
+  it('drops retired top shortcuts without changing the saved order or display of other items', () => {
+    expect(toolbarPrefs({
+      top: ['newText', 'voice', 'inspector', 'sep', 'compile', 'home'],
+      seen: { top: TOP_ITEMS.map(x => x.id) }, display: 'text',
+    })).toMatchObject({ top: ['newText', 'inspector', 'sep', 'home'], display: 'text' });
+    expect(TOP_ITEMS.filter(x => ['compile', 'voice'].includes(x.id))).toEqual([]);
+  });
   it('toolbarPrefs round trip', () => {
-    const p = toolbarPrefs(toolbarSettings({ top: ['compile', 'views'], format: ['undo', 'bui'], display: 'icon' }));
-    expect(p.top).toEqual(['compile', 'views']);
+    const p = toolbarPrefs(toolbarSettings({ top: ['inspector', 'views'], format: ['undo', 'bui'], display: 'icon' }));
+    expect(p.top).toEqual(['inspector', 'views']);
     expect(p.format).toEqual(['undo', 'bui']);
     expect(p.display).toBe('icon');
     expect(toolbarPrefs({ display: 'bogus' }).display).toBe('iconText');

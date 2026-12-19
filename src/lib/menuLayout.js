@@ -77,6 +77,9 @@ export const SUBMENUS = {
     ['menu.textLook', ['toggleFormatBar', 'toggleComments', 'toggleRevisions']],
   ],
   tools: [
+    ['menu.editorialReview', ['readingChanges', 'passageAudit']],
+    ['menu.voice', ['speech', 'readSel', 'readHere', 'readSentence', 'readParagraph', 'readAll', 'readBook', 'stopRead',
+      'dictate', 'dictateHere', 'dictateSel', 'dictateStop']],
     ['menu.lookup', ['lookupDict', 'lookupSyn', 'lookupWiki', 'lookupGoogle', 'selWiktionary', 'selScholar']],
     ['menu.translate', ['deeplInApp', 'googleInApp', 'selDeepl', 'selGoogleTranslate', 'selLinguee', 'selIate']],
     ['menu.inProject', ['findSel', 'researchSel', 'glossaryAdd']],
@@ -120,6 +123,12 @@ export function gotoItems(tree, { go, favorite = '★', skip = () => false } = {
 
 // Visual bands in existing top-level menus. null keeps unknown actions in source order.
 const WORKFLOW_BANDS = {
+  tools: [
+    ['menu.editorialReview', 'readingChanges', 'passageAudit', 'grammarSel', 'checkSpelling'],
+    ['menu.lookup', 'menu.translate', 'menu.inProject', 'synonymsInApp'],
+    ['menu.voice', 'speech', 'dictate', 'readHere'],
+    null,
+  ],
   project: [
     ['newText', 'newFolder', 'projectSettings', 'team'],
     ['keywords', 'keywordsHud', 'projectNotes', 'bookmarks', 'bookmarkAdd', 'codex', 'autoCompleteList'],

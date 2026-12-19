@@ -4,7 +4,7 @@ const { open, check, done, menuPick } = require('./_helpers.cjs');
 (async () => {
   const { browser, page: p, errors } = await open();
   const tbIds = () => p.$$eval('header.toolbar > [data-tb]', (els) => els.map((e) => e.dataset.tb));
-  check('default toolbar: compile + inspector', JSON.stringify(await tbIds()) === JSON.stringify(['home', 'back', 'forward', 'voice', 'compile', 'inspector']), JSON.stringify(await tbIds()));
+  check('default toolbar: navigation + inspector', JSON.stringify(await tbIds()) === JSON.stringify(['home', 'back', 'forward', 'inspector']), JSON.stringify(await tbIds()));
   await menuPick(p, 'Vizualizare', 'Personalizează bara de instrumente…');
   const dlg = p.locator('.tb-customize');
   check('dialog opens', (await dlg.count()) === 1);
@@ -13,16 +13,17 @@ const { open, check, done, menuPick } = require('./_helpers.cjs');
   // remove Inspector
   await cur.locator('li', { hasText: 'Inspector' }).click();
   await dlg.getByRole('button', { name: 'Scoate' }).click();
-  // add Split editor after Compile, then move it up with the keyboard (Alt+↑)
-  await cur.locator('li', { hasText: 'Compilează' }).click();
+  // add Split editor after Forward, then move it up with the keyboard (Alt+↑)
+  const currentForward = await cur.locator('li').nth(2).innerText();
+  await cur.locator('li').nth(2).click();
   await av.locator('li', { hasText: 'Împarte editorul' }).click();
   await dlg.getByRole('button', { name: 'Adaugă' }).click();
   await cur.focus();
   await p.keyboard.press('Alt+ArrowUp');
   const curList = await cur.locator('li').allInnerTexts();
   const iS = curList.findIndex((x) => x.includes('Împarte editorul'));
-  const iC = curList.findIndex((x) => x.includes('Compilează'));
-  check('Alt+↑ moved the item before Compile', iS >= 0 && iS < iC, curList.join(' | '));
+  const iC = curList.indexOf(currentForward);
+  check('Alt+↑ moved the item before Forward', iS >= 0 && iS < iC, curList.join(' | '));
   // drag Separator into the list
   await av.locator('li', { hasText: 'Separator' }).dragTo(cur.locator('li').nth(4));
   check('drag adds a separator', (await cur.locator('li', { hasText: 'Separator' }).count()) === 1);
@@ -35,7 +36,7 @@ const { open, check, done, menuPick } = require('./_helpers.cjs');
   await dlg.getByRole('button', { name: 'Salvează' }).click();
   await p.waitForTimeout(300);
   const after = await tbIds();
-  check('Inspector removed, Split added before Compile', !after.includes('inspector') && after.indexOf('splitEditor') >= 0 && after.indexOf('splitEditor') < after.indexOf('compile'), JSON.stringify(after));
+  check('Inspector removed, Split added before Forward', !after.includes('inspector') && after.indexOf('splitEditor') >= 0 && after.indexOf('splitEditor') < after.indexOf('forward'), JSON.stringify(after));
   check('separator shown', (await p.locator('header.toolbar > .tb-sep').count()) === 1);
   check('icon-only display: no labels', (await p.locator('header.toolbar .tb-label').count()) === 0);
   check('format bar: undo added', (await p.locator('.format-bar button[title^="Anulează (Ctrl+Z)"]').count()) > 0);
@@ -52,7 +53,7 @@ const { open, check, done, menuPick } = require('./_helpers.cjs');
   await p.locator('.tb-customize').getByRole('button', { name: 'Restabilește implicit' }).click();
   await p.locator('.tb-customize').getByRole('button', { name: 'Salvează' }).click();
   await p.waitForTimeout(300);
-  check('defaults restored', JSON.stringify(await tbIds()) === JSON.stringify(['home', 'back', 'forward', 'voice', 'compile', 'inspector']), JSON.stringify(await tbIds()));
+  check('defaults restored', JSON.stringify(await tbIds()) === JSON.stringify(['home', 'back', 'forward', 'inspector']), JSON.stringify(await tbIds()));
   check('no page errors', !errors.length, errors.join(' | '));
   await browser.close();
   done();

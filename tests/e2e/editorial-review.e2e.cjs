@@ -16,6 +16,8 @@ for (const d of [profile, appData]) fs.mkdirSync(d);
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
   recent: [], language: 'ro', reopenLastProject: false, checkUpdates: false,
   speechAutoInstall: false, dtedAutoUpdate: false, backupOnClose: false,
+  toolbars: { top: ['home','back','forward','title','space','views','voice','compile','inspector','newText'],
+    seen: { top: ['home','back','forward','title','space','views','voice','compile','inspector','newText'] } },
 }));
 const launcher = path.join(base, 'launcher');
 fs.mkdirSync(launcher);
@@ -23,7 +25,13 @@ fs.writeFileSync(path.join(launcher, 'package.json'), JSON.stringify({ name: 'pn
 // Electron on Windows can resolve RoamingAppData via the OS regardless of APPDATA.
 // Set it before requiring the real main process, which captures its lock path.
 fs.writeFileSync(path.join(launcher, 'main.cjs'), `
-  const { app, session } = require('electron');
+  const { app, session, Menu } = require('electron');
+  const buildMenu = Menu.buildFromTemplate;
+  Menu.buildFromTemplate = function (template) {
+    const menu = buildMenu.call(this, template);
+    if (template.some(entry => entry.label === 'Unelte')) global.__editorialFixtureMenu = menu;
+    return menu;
+  };
   app.setPath('appData', ${JSON.stringify(appData)});
   app.setPath('userData', ${JSON.stringify(profile)});
   app.setAppPath(${JSON.stringify(root)});
@@ -103,8 +111,47 @@ async function selectParagraph(page, editor, value) {
     await binder(a).click();
     await editor.getByText(anchor, { exact: true }).waitFor();
 
-    const changesToggle = page.locator('[data-editorial-panel=changes]');
-    await changesToggle.click();
+    const nativeTree = () => app.evaluate(() => {
+      const walk = rows => (rows || []).filter(x => x.type !== 'separator').map(x => ({
+        id: x.id, label: x.label, accelerator: x.accelerator, icon: Boolean(x.icon && !x.icon.isEmpty()),
+        children: walk(x.submenu?.items),
+      }));
+      return walk(global.__editorialFixtureMenu?.items);
+    });
+    const nativeClick = id => app.evaluate(({ BrowserWindow }, id) => {
+      const find = rows => (rows || []).find(x => x.id === id) || (rows || []).map(x => find(x.submenu?.items)).find(Boolean);
+      const found = find(global.__editorialFixtureMenu?.items);
+      if (!found?.enabled) throw new Error('Native menu item unavailable: ' + id);
+      found.click(found, BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('index.html')), {});
+    }, id);
+    await eventually(async () => (await nativeTree()).some(x => x.label === 'Unelte'), 'native Tools menu');
+    const menus = await nativeTree();
+    const tools = menus.find(m => m.label === 'Unelte');
+    const review = tools.children.find(m => m.label === 'Revizie');
+    const voice = tools.children.find(m => m.label === 'Voce');
+    assert.equal(tools.children[0]?.label, 'Revizie', 'Review is buried in the Tools menu');
+    assert.deepEqual(review?.children.map(x => x.id), ['readingChanges', 'passageAudit']);
+    assert(review.children[1].icon, 'Audit icon is missing from the native menu');
+    assert(voice?.children.some(x => x.id === 'speech' && x.icon && x.accelerator === 'F8'), 'Voice command lost icon or shortcut');
+    const compile = menus[0].children.find(x => x.id === 'compile');
+    assert(compile && compile.children.length === 0, 'Compile is no longer directly under File');
+    const toolbar = page.locator('header.toolbar');
+    assert.deepEqual(await toolbar.locator(':scope > [data-tb]').evaluateAll(els => els.map(el => el.dataset.tb)),
+      ['home','back','forward','inspector','newText'], 'Custom toolbar lost unrelated controls or still has retired controls');
+    assert.equal(await toolbar.locator('[data-editorial-panel]').count(), 0, 'Review shortcuts still present in toolbar');
+    assert(!/Ce s-a schimbat|Audit la pasaj/.test(await toolbar.innerText()), 'Review labels still visible in toolbar');
+    await toolbar.screenshot({path: path.join(base, 'toolbar-1024.png')});
+    await nativeClick('speech');
+    await page.locator('.mini-player').waitFor();
+    await nativeClick('speech');
+    await page.locator('.mini-player').waitFor({state:'hidden'});
+    await nativeClick('compile');
+    await page.locator('.compile-dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.compile-dialog').waitFor({state:'hidden'});
+    const changesToggle = () => nativeClick('readingChanges');
+    const auditToggle = () => nativeClick('passageAudit');
+    await changesToggle();
     const changes = page.locator('[data-reading-changes-panel]');
     await changes.waitFor();
     await changes.locator('[data-reading-changes-mark]').click();
@@ -130,13 +177,14 @@ async function selectParagraph(page, editor, value) {
     await navigated.waitFor({ state: 'visible' });
 
     await page.setViewportSize({ width: 1400, height: 800 });
-    await changesToggle.click();
+    await changesToggle();
     await changes.waitFor({ state: 'visible' });
     await inspector.waitFor({ state: 'visible' });
     await navigated.waitFor({ state: 'visible' });
     await page.setViewportSize({ width: 1024, height: 740 });
     await inspector.waitFor({ state: 'hidden' });
     await navigated.waitFor({ state: 'visible' });
+    console.log('PASS native Review and Voice (F8), File Compile and toolbar without retired controls');
     console.log('PASS review keeps editor visible at 1024px, Inspector can take the side slot, all panes at 1400px');
     await passage.locator('[data-reading-changes-restore]').click();
     await passage.locator('[data-reading-changes-confirm]').click();
@@ -161,15 +209,18 @@ async function selectParagraph(page, editor, value) {
 
     await binder(a).click();
     await editor.getByText(anchor, { exact: true }).waitFor();
-    await page.locator('[data-editorial-panel=audit]').click();
+    await auditToggle();
     const audit = page.getByTestId('passage-audit-panel');
     await audit.waitFor();
     await audit.locator('summary').click();
+    const auditForm = audit.locator('form');
+    await auditForm.locator('textarea').first().fill('Unanchored fixture note');
+    assert(await auditForm.locator('button[type=submit]').isDisabled(), 'Unanchored audit entry was enabled');
     await page.locator('[data-editorial-review-drawer=audit]').waitFor();
     const marker = editor.locator('[data-audit-passage]');
     await selectParagraph(page, editor, anchor);
     const note = 'Arată condiția care oprește repetarea.';
-    await audit.getByLabel('Observație', { exact: true }).fill(note);
+    await auditForm.locator('textarea').first().fill(note);
     await audit.getByRole('button', { name: 'Adaugă observația', exact: true }).click();
     const list = audit.getByRole('list', { name: 'Observații' });
     await list.getByText(note, { exact: true }).waitFor();
@@ -211,10 +262,15 @@ async function selectParagraph(page, editor, value) {
     await list.getByRole('button', { name: 'Mergi la pasaj', exact: true }).click();
     await audit.locator('[data-review-queue-return]').click();
     await audit.locator('[data-review-queue-return]').waitFor({ state: 'hidden' });
-    await page.locator('[data-editorial-panel=audit]').click();
+    await auditToggle();
     await binder(b).click();
     await editor.getByText(unchanged, { exact: true }).waitFor();
-    await page.locator('[data-editorial-panel=audit]').click();
+    await auditToggle();
+    assert(await page.evaluate(() => window.getSelection().isCollapsed), 'Fixture B unexpectedly carries a selection');
+    await audit.getByText(note, { exact:true }).waitFor();
+    await audit.locator('summary').click();
+    await auditForm.locator('textarea').first().fill('Unanchored fixture note');
+    assert(await auditForm.locator('button[type=submit]').isDisabled(), 'Audit used a stale selection from another document');
     const landmark = editor.getByText(/^Reper de lectură 28\./);
     await audit.getByRole('button', { name: /Mergi la pasaj/ }).waitFor();
     await landmark.evaluate(el => el.scrollIntoView({ block: 'center' }));

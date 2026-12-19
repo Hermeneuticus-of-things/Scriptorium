@@ -19,7 +19,6 @@ export const TOP_ITEMS = [
   { id: 'title', label: 'ui.tb.title', kind: 'title' },
   { id: 'views', label: 'ui.tb.views', kind: 'views' },
   { id: 'binder', label: 'cmd.toggleBinder', icon: 'binder', command: 'toggleBinder', text: 'ui.tb.binder' },
-  { id: 'compile', label: 'cmd.compile', icon: 'compile', command: 'compile', text: 'ui.tb.compile' },
   { id: 'inspector', label: 'cmd.toggleInspector', icon: 'inspector', command: 'toggleInspector', text: 'ui.tb.inspector' },
   { id: 'composition', label: 'cmd.composition', icon: 'compose', command: 'composition', text: 'ui.tb.compose' },
   { id: 'splitEditor', label: 'cmd.splitEditor', icon: 'split', command: 'splitEditor', text: 'ui.tb.split' },
@@ -29,15 +28,14 @@ export const TOP_ITEMS = [
   { id: 'bookmarks', label: 'cmd.bookmarks', icon: 'bookmark', command: 'bookmarks' },
   { id: 'projectNotes', label: 'cmd.projectNotes', icon: 'notes', command: 'projectNotes' },
   { id: 'targets', label: 'cmd.targets', icon: 'target', command: 'targets' },
-  { id: 'voice', label: 'cmd.speech', icon: 'mic', command: 'speech', text: 'ui.tb.voice' },
   { id: 'settings', label: 'cmd.settings', icon: 'settings', command: 'settings' },
   { id: 'help', label: 'cmd.help', icon: 'help', command: 'help' },
   { id: 'update', label: 'cmd.checkUpdates', icon: 'refresh', command: 'checkUpdates', needs: 'desktop' },
 ];
-// Decluttered default: navigation, title, view switch, Compile, Inspector (AI: only the top-level AI menu).
+// Navigation, document view and Inspector. Compile and voice stay in their menu routes.
 // The update button is NOT here on purpose: a new version shows itself through the discreet banner,
 // and a manual check lives in Settings → General. The button stays available to add via customization.
-export const TOP_DEFAULT = ['home', 'back', 'forward', 'title', SPACE, 'views', 'voice', 'compile', 'inspector'];
+export const TOP_DEFAULT = ['home', 'back', 'forward', 'title', SPACE, 'views', 'inspector'];
 
 // Format bar groups (ids used by components/FormatBar.jsx).
 export const FORMAT_ITEMS = [

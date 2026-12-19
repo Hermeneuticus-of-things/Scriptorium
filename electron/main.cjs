@@ -1145,6 +1145,8 @@ const NATIVE_ROLES = new Set(['cut', 'copy', 'paste', 'pasteAndMatchStyle', 'min
 
 // Small monochrome native menu marks. Keep labels and accessible names unchanged.
 const menuGlyphs = {
+  passageAudit:    ['            ',' xxxxxxxxxx ',' x        x ',' x xxxxx  x ',' x        x ',' x xxxx   x ',' x        x ',' xxx xxxxxx ','   xx       ','   x        ','            ','            '],
+  speech:          ['            ','    xx      ','   x x      ',' xxx x  x   ',' x   x   x  ',' x   x x x  ',' x   x x x  ',' xxx x   x  ','   x x  x   ','    xx      ','            ','            '],
   fileOpenProject: ['            ',' xxxxx      ',' x   xx     ',' xxxxxxxxxx ',' x        x ',' x xxxxxxxx ',' x x     x  ',' x x    x   ',' xxxxxx x   ',' xxxxxxx    ','            ','            '],
   save:            ['            ',' xxxxxxxxx  ',' x x   x x  ',' x x   x x  ',' x xxxxx x  ',' x       x  ',' x xxxxx x  ',' x x   x x  ',' x x   x x  ',' x xxxxx x  ',' xxxxxxxxx  ','            '],
   compile:         ['            ',' xxxxxx     ',' x    xx    ',' x    xxx   ',' x xx   x   ',' x xxxxx x  ',' x      xx  ',' x xx   xx  ',' xxxxxxxx   ','     xxx    ','            ','            '],

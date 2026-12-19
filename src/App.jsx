@@ -52,7 +52,7 @@ import { styleCss, stylesOf } from './lib/styles.js';
 import CompileDialog from './components/CompileDialog.jsx';
 import ExportDialog from './components/ExportDialog.jsx';
 import { collectBookDocs, buildAlogenGlossary, buildReadingGlossary, buildPrintToc, findGlossaryDoc, glossaryEntryHtml, glossaryHasTerm } from './lib/glossary.js';
-import { Icon, iconNames, AddIcon, BackIcon, BinderIcon, BookmarkIcon, CompileIcon, ComposeIcon, CorkboardIcon, DocumentIcon, ForwardIcon, InspectorIcon, LockIcon, UnlockIcon, NotesIcon, OutlineIcon, ScriveningsIcon, SearchIcon, SnapshotIcon, SplitIcon } from './components/Icons.jsx';
+import { Icon, iconNames, AddIcon, BackIcon, BinderIcon, BookmarkIcon, ComposeIcon, CorkboardIcon, DocumentIcon, ForwardIcon, InspectorIcon, LockIcon, UnlockIcon, NotesIcon, OutlineIcon, ScriveningsIcon, SearchIcon, SnapshotIcon, SplitIcon } from './components/Icons.jsx';
 import { TOP_ITEMS, topItemAvailable, toolbarPrefs, setFormatLayout } from './lib/toolbars.js';
 import ToolbarCustomizeDialog from './components/ToolbarCustomizeDialog.jsx';
 import { measure, mediaNode, opmlToNodes, targetCrossed } from './lib/panelsExtra.js';
@@ -3322,8 +3322,8 @@ export default function App({ api: apiProp }) {
   };
 
   const englishReview = String(settings.language || 'ro').startsWith('en');
-  const labelChanges = englishReview ? 'What changed' : 'Ce s-a schimbat';
-  const labelAudit = englishReview ? 'Passage audit' : 'Audit la pasaj';
+  const labelChanges = tr('cmd.readingChanges');
+  const labelAudit = tr('cmd.passageAudit');
   const captureReviewSelection = (id, value) => {
     if (reviewPanel !== 'audit') return;
     if (value) setReviewSelection({ id, anchor: value });
@@ -3337,7 +3337,7 @@ export default function App({ api: apiProp }) {
       const id = activeId.current || selectedId;
       const h = editorRefs.current.get(id) || editorRefs.current.get(selectedId);
       const selection = h?.getReviewSelection?.();
-      if (selection) setReviewSelection({ id, anchor: selection });
+      setReviewSelection(selection ? { id, anchor: selection } : null);
     }
     try {
       // Only fetch manuscript documents for these panels, never research, trash or notes.
@@ -3985,6 +3985,8 @@ export default function App({ api: apiProp }) {
     ['help', 'about', tr('cmd.about'), () => setAboutOpen(true)],
     ['tools', 'nameGen', tr('cmd.nameGen'), () => setDialog('names')],
     ['tools', 'scratchpad', 'Ciorne (Scratchpad)', () => setShowScratch((v) => !v)],
+    ['tools', 'readingChanges', tr('cmd.readingChanges'), () => openReviewPanel('changes')],
+    ['tools', 'passageAudit', tr('cmd.passageAudit'), () => openReviewPanel('audit')],
     ['tools', 'speech', tr('cmd.speech'), () => setShowSpeech((v) => !v)],
     ['format', 'scriptOff', tr('cmd.scriptOff'), () => setScriptFormat(null).catch(report), !scriptFormat],
     ...SCRIPT_FORMAT_LIST.map((f) => ['format', `script_${f.id}`, tr('ui.app.mod_scenariu_x', { label: tr(`ui.scriptFormat.${f.id}`) }), () => setScriptFormat(f.id).catch(report), scriptFormat === f.id]),
@@ -4129,7 +4131,7 @@ export default function App({ api: apiProp }) {
   menuLayoutRef.current = menuLayout;
 
   // Top toolbar from the customizable registry (src/lib/toolbars.js).
-  const TB_ICONS = { back: BackIcon, forward: ForwardIcon, compile: CompileIcon, compose: ComposeIcon, inspector: InspectorIcon, split: SplitIcon, binder: BinderIcon, search: SearchIcon, add: AddIcon, snapshot: SnapshotIcon, bookmark: BookmarkIcon, notes: NotesIcon };
+  const TB_ICONS = { back: BackIcon, forward: ForwardIcon, compose: ComposeIcon, inspector: InspectorIcon, split: SplitIcon, binder: BinderIcon, search: SearchIcon, add: AddIcon, snapshot: SnapshotIcon, bookmark: BookmarkIcon, notes: NotesIcon };
   const tbOn = { inspector: showInspector && !reviewTakesSide, binder: !hideBinder, splitEditor: Boolean(splitId), composition };
   const tbDisabled = { back: nav.index <= 0, forward: nav.index >= nav.stack.length - 1 };
   const renderTopItem = (id, i) => {
@@ -4291,8 +4293,6 @@ export default function App({ api: apiProp }) {
           </nav>
         )}
         {toolbars.top.map((id, i) => renderTopItem(id, i))}
-        <button type="button" data-editorial-panel="changes" aria-pressed={reviewPanel === 'changes'} onClick={() => openReviewPanel('changes')}>{labelChanges}</button>
-        <button type="button" data-editorial-panel="audit" aria-pressed={reviewPanel === 'audit'} onClick={() => openReviewPanel('audit')}>{labelAudit}</button>
         {/* AI status on the bar: green when AI is on with a working key, red otherwise; the box turns it on/off. */}
         <label hidden={settings.hasApiKey !== true}
           className={`ai-status ${aiEnabled && settings.hasApiKey ? 'on' : 'off'}`}
