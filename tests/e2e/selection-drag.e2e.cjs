@@ -5,6 +5,8 @@ const { _electron } = require('playwright');
 const store = require('../../lib/store.cjs');
 const root = path.resolve(__dirname, '../..');
 const typewriterFixture = !process.argv.includes('--external');
+const letters = Number(process.argv.find(arg=>arg.startsWith('--letters='))?.split('=')[1] || 6);
+if (![1,5,6].includes(letters)) throw Error('Choose a fixture selection of one letter, five letters, or a six-letter word.');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'pneuma-selection-e2e-'));
 const profile = path.join(base, 'profile'), appData = path.join(base, 'appData');
 const launcher = path.join(base, 'launcher'), dir = path.join(base, 'Fixture.scribner');
@@ -135,26 +137,60 @@ async function drag(page, inject, probe = async () => {}, prepare = null) {
         host.scrollTop += el.getBoundingClientRect().top-host.getBoundingClientRect().top-105;
       });
       const before = await viewport(page);
-      const [start,end] = await points(page,[8,14]);
+      const [start,end] = await points(page,[8,8+letters]);
+      if (process.argv.includes('--long')) {
+        const pane = await page.locator('.pane').first().boundingBox();
+        await page.mouse.move(start.x,start.y); await page.mouse.down();
+        try {
+          await moveSlow(page,start,{x:start.x,y:Math.round(pane.y+pane.height+8)},22);
+          await page.waitForTimeout(1700);
+          const held=await viewport(page);
+          assert(held.scroll>before.scroll+180, 'native edge autoscroll did not advance: '+JSON.stringify({before:before.scroll,held:held.scroll,pane}));
+          assert((held.selection.match(/Rind \d+/g)||[]).length>=4,'long drag must span multiple named paragraphs');
+        } finally { await page.mouse.up(); }
+        const after=await viewport(page);
+        assert((after.selection.match(/Rind \d+/g)||[]).length>=4,'long selection survives release');
+        const copy=await editor.evaluate(el=>{
+          const dt=new DataTransfer();
+          el.dispatchEvent(new ClipboardEvent('copy',{clipboardData:dt,bubbles:true,cancelable:true}));
+          return dt.getData('text/plain');
+        });
+        assert.equal(copy.replace(/\s+/g,' '),after.selection.replace(/\s+/g,' '));
+        assert.equal(errors.length,0,errors.join('\n'));
+        console.log('PASS typewriter at 125%: native edge autoscroll, multi-paragraph selection and copy');
+        return;
+      }
       await page.mouse.move(start.x,start.y); await page.mouse.down();
       try {
         await moveSlow(page,start,end);
         await page.waitForTimeout(700);
         const during = await viewport(page);
         assert(Math.abs(during.top-before.top)<=4, 'typewriter jumped while mouse held: '+JSON.stringify({before,during}));
-        assert.equal(during.selection,line.slice(8,14),'word selected after held drag');
+        assert.equal(during.selection,line.slice(8,8+letters),'exact text selected after held drag');
       } finally { await page.mouse.up(); }
       await page.waitForTimeout(300);
       assert(Math.abs((await viewport(page)).top-before.top)<=4,'typewriter jumped after mouse release');
+      const copy=()=>editor.evaluate(el=>{
+        const dt=new DataTransfer();
+        el.dispatchEvent(new ClipboardEvent('copy',{clipboardData:dt,bubbles:true,cancelable:true}));
+        return dt.getData('text/plain');
+      });
+      if (letters !== 6) {
+        assert.deepEqual([await copy(),await copy()],[line.slice(8,8+letters),line.slice(8,8+letters)]);
+        assert.equal(errors.length,0,errors.join('\n'));
+        console.log('PASS typewriter at 125%: '+letters+' letters, repeated copy and stable viewport');
+        return;
+      }
       await page.keyboard.press('ArrowRight');
       await page.keyboard.insertText('X');
+      const savedTyped=()=>/Mijloc: [^<]*X[^<]*</.test(store.readDoc(dir,node.id));
       await page.waitForTimeout(800);
       assert(Math.abs((await viewport(page)).scroll-before.scroll)>80,'keyboard caret no longer recenters');
       const deadline=Date.now()+6500;
-      while (!store.readDoc(dir,node.id).includes('alegemX') && Date.now()<deadline) await page.waitForTimeout(100);
+      while (!savedTyped() && Date.now()<deadline) await page.waitForTimeout(100);
       assert(store.readDoc(dir,node.id).includes('alegemX'), 'fixture typing autosaves');
       assert.equal(errors.length,0,errors.join('\n'));
-      console.log('PASS typewriter at 125%: mouse drag remains stable, keyboard editing recenters');
+      console.log('PASS typewriter at 125%: '+letters+' letters, stable drag, keyboard recenter and autosave');
       return;
     }
     await drag(page, async()=>{});

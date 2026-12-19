@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captureReadingAnchor, restoreReadingAnchor } from '../src/editor/readingAnchor.js';
+import { bindReadingPointerGesture, captureReadingAnchor, isReadingPointerGesture, restoreReadingAnchor } from '../src/editor/readingAnchor.js';
 
 function fixture() {
   const host = {
@@ -64,5 +64,35 @@ describe('reading position on external updates', () => {
     expect(restoreReadingAnchor(other, snapshot)).toBe(false);
     expect(host.scrollTop).toBe(140);
     expect(other.focus).not.toHaveBeenCalled();
+  });
+
+  it('pins the active endpoint at the document start only while a primary mouse gesture is held', () => {
+    const { host, view, dom, a, b } = fixture();
+    const inside = new Map(), outside = new Map();
+    const attach = (handlers, target) => Object.assign(target, {
+      addEventListener: (name, fn) => handlers.set(name, fn),
+      removeEventListener: (name, fn) => { if (handlers.get(name) === fn) handlers.delete(name); },
+    });
+    const win = attach(outside, {});
+    attach(inside, dom);
+    dom.contains = (el) => dom.children.includes(el);
+    dom.ownerDocument = { defaultView: win, getSelection: () => ({ focusNode: { nodeType: 3, parentElement: b } }) };
+    host.scrollTop = 0;
+    b.getBoundingClientRect = () => ({ top: 87, bottom: 112 });
+    const release = bindReadingPointerGesture(view);
+    expect(captureReadingAnchor(view)).toBeNull();
+    inside.get('pointerdown')({ button: 0, isPrimary: true, pointerType: 'touch', pointerId: 7 });
+    expect(isReadingPointerGesture(view)).toBe(false);
+    inside.get('pointerdown')({ button: 0, isPrimary: true, pointerType: 'mouse', pointerId: 1 });
+    expect(isReadingPointerGesture(view)).toBe(true);
+    expect(captureReadingAnchor(view).block).toBe(b);
+    expect(captureReadingAnchor(view).block).not.toBe(a);
+    outside.get('pointerup')({ pointerId: 2 });
+    expect(isReadingPointerGesture(view)).toBe(true);
+    outside.get('pointercancel')({ pointerId: 1 });
+    expect(captureReadingAnchor(view)).toBeNull();
+    release();
+    expect(inside.size).toBe(0);
+    expect(outside.size).toBe(0);
   });
 });

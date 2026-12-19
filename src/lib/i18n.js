@@ -4,7 +4,7 @@ import { uiRo, uiEn } from './i18n-ui.js';
 const ro = {
   // menu groups
   'menu.fileNewProject': 'Proiect nou…', 'menu.fileOpenProject': 'Deschide din disc…',
-  'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Convertește proiect Scrivener…',
+  'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Convertește proiect Scrivener…', 'cmd.convertScrivProject': 'Convertește proiect Scrivener…',
   'menu.fileRecentCurrent': 'Proiectul este deja deschis.', 'menu.fileRecentMissing': 'Dosarul proiectului lipsește.',
   'menu.fileRecentEmpty': 'Niciun proiect recent.',
   'menu.fileSwitchPending': 'Mai sunt modificări nesalvate. Salvează înainte să schimbi proiectul.',
@@ -270,7 +270,7 @@ const ro = {
 
 const en = {
   'menu.fileNewProject': 'New Project…', 'menu.fileOpenProject': 'Open from Disk…',
-  'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Convert Scrivener Project…',
+  'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Convert Scrivener Project…', 'cmd.convertScrivProject': 'Convert Scrivener Project…',
   'menu.fileRecentCurrent': 'The project is already open.', 'menu.fileRecentMissing': 'The project folder is missing.',
   'menu.fileRecentEmpty': 'No recent projects.',
   'menu.fileSwitchPending': 'There are unsaved changes. Save them before switching projects.',
