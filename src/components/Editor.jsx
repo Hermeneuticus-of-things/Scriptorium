@@ -23,7 +23,7 @@ const HISTORY_MAX_DOCS = 30;
 import { buildExtensions } from '../editor/extensions.js';
 import { resolveWikiLink, typewriterScroll } from '../editor/writing.js';
 import { PARSE_OPTIONS, htmlToDoc, replaceChangedRange } from '../editor/syncDoc.js';
-import { bindReadingPointerGesture, captureReadingAnchor, restoreReadingAnchor } from '../editor/readingAnchor.js';
+import { bindReadingPointerGesture, captureReadingAnchor, isReadingPointerGesture, restoreReadingAnchor } from '../editor/readingAnchor.js';
 import { projectDocumentBody } from '../../lib/documentTitle.mjs';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -267,7 +267,9 @@ const Editor = forwardRef(function Editor(
         // Caret on a styled paragraph (style navigation commands): report transitions so the
         // menus can disable them while the caret is on an unstyled paragraph.
         reportSelStyle(ed);
-        if (externalUpdate.current || !typewriterRef.current) return; // a ref: turning the mode on reaches editors already open
+        // Never recenter underneath a held pointer or an extended selection.
+        // Native drag autoscroll is untouched; a collapsed keyboard caret still centers.
+        if (externalUpdate.current || !typewriterRef.current || isReadingPointerGesture(ed.view) || !ed.state.selection.empty) return;
         // Keeps the typing line at the position chosen in Options (Aspect > Editor), 50 % by default.
         if (!typewriterScroll(ed.view)) {
           const { node } = ed.view.domAtPos(ed.state.selection.from);

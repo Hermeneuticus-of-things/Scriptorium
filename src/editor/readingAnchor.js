@@ -25,6 +25,7 @@ function visibleBlock(dom, top, bottom) {
 // Track only the native primary mouse gesture. Do not capture the pointer or cancel
 // events: Chromium must keep control of character selection and edge autoscroll.
 const draggingEditors = new WeakSet();
+export const isReadingPointerGesture = (view) => !!view?.dom && draggingEditors.has(view.dom);
 export function bindReadingPointerGesture(view) {
   const dom = view?.dom, win = dom?.ownerDocument?.defaultView;
   if (!win) return () => {};
@@ -66,7 +67,7 @@ function selectedBlock(dom, top, bottom) {
 
 export function captureReadingAnchor(view) {
   const dom = view?.dom, host = scrollHost(dom);
-  const dragging = dom && draggingEditors.has(dom);
+  const dragging = isReadingPointerGesture(view);
   // At rest, a reader at the start should see the renamed title. While the
   // button is held, changing what lies below the pointer breaks native drag.
   if (!host || (!dragging && host.scrollTop <= 1)) return null;
