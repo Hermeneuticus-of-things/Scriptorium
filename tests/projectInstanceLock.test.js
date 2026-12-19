@@ -19,7 +19,8 @@ describe('projectInstanceLock', () => {
   it('permite un singur owner pentru aceeași carte între procese', () => {
     const root = tempDir();
     const first = createProjectInstanceLock({ root, pid: 101, version: '1.2.7', execPath: 'first.exe', alive: () => true });
-    const second = createProjectInstanceLock({ root, pid: 202, version: '1.2.6', execPath: 'second.exe', alive: () => true });
+    // Synthetic owner: do not ask Windows PowerShell for the start time of fake PID 101.
+    const second = createProjectInstanceLock({ root, pid: 202, version: '1.2.6', execPath: 'second.exe', alive: () => true, startMs: (pid) => { expect(pid).toBe(101); return 0; } });
     const project = path.join(tempDir(), 'book.scribner');
     expect(first.claim(project).ok).toBe(true);
     const result = second.claim(project);
