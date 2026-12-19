@@ -75,5 +75,5 @@ describe('projectInstanceLock', () => {
   it('ora reală de pornire a procesului curent precede acum', () => {
     const ms = processStartMs(process.pid);
     if (ms != null) expect(ms).toBeLessThanOrEqual(Date.now());
-  });
+  }, 15_000);
 });

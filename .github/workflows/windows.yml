@@ -35,7 +35,7 @@ jobs:
 
       - name: Unit tests
         run: |
-          npm test
+          npm test -- --maxWorkers=3
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --test tests/update-handlers.integration.cjs mcp/correctionBatch.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
