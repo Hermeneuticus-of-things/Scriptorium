@@ -890,23 +890,26 @@ handle('doc:write', (e, dir, id, kind, html) => {
   assertOpened(dir);
   assertOwner(e.sender, dir);
   kind = kind === 'notes' ? 'notes' : 'docs';
-  const file = path.join(dir, kind, `${id}.html`);
-  // An outside version (agent via MCP, sync client) may have landed since the window last wrote
-  // or read this document, inside the race window where the watcher cannot report it: this save
-  // would destroy it silently. Keep a copy first — the autosave itself then proceeds untouched.
-  const lost = projectWatch.lostExternalContent(trackerFor(dir), file, html);
-  if (lost !== null) {
-    try {
-      store.backupFile(dir, `${id}.html`, lost);
-      console.warn(`[pneuma] ${kind}/${id}.html: o versiune externă era pe disc și a fost păstrată în snapshots/_backup înainte de salvare.`);
-    } catch {
-      /* best effort: the save must not be blocked by the backup */
+  // Serialize the normal editor write with agent passage and batch changes.
+  return store.withProjectLock(dir, () => {
+    const file = path.join(dir, kind, `${id}.html`);
+    // An outside version (agent via MCP, sync client) may have landed since the window last wrote
+    // or read this document, inside the race window where the watcher cannot report it: this save
+    // would destroy it silently. Keep a copy first — the autosave itself then proceeds untouched.
+    const lost = projectWatch.lostExternalContent(trackerFor(dir), file, html);
+    if (lost !== null) {
+      try {
+        store.backupFile(dir, `${id}.html`, lost);
+        console.warn(`[pneuma] ${kind}/${id}.html: o versiune externă era pe disc și a fost păstrată în snapshots/_backup înainte de salvare.`);
+      } catch {
+        /* best effort: the save must not be blocked by the backup */
+      }
     }
-  }
-  noteSelfWrite(file, html);
-  store.writeDoc(dir, id, kind, html);
-  dirtyDirs.add(path.resolve(dir));
-  return true;
+    noteSelfWrite(file, html);
+    store.writeDoc(dir, id, kind, html);
+    dirtyDirs.add(path.resolve(dir));
+    return true;
+  });
 });
 
 // A passage review restore is a compare-before-write operation, unlike an autosave.

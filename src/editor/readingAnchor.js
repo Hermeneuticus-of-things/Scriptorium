@@ -60,3 +60,28 @@ export function restoreReadingAnchor(view, anchor, mapping) {
   if (Math.abs(current - top) > 0.5) host.scrollTop += current - top;
   return true;
 }
+
+// Review navigation can remount the editor; keep a portable checkpoint in memory only.
+export function captureReviewReadingPosition(editor) {
+  const view = editor?.view; if (!view?.dom) return null;
+  const host = scrollHost(view.dom);
+  const anchor = captureReadingAnchor(view);
+  return { doc: view.state.doc, selection: view.state.selection.toJSON(), top: host?.scrollTop ?? 0,
+    blockText: anchor?.block?.textContent?.trim().slice(0,1000) || '', blockTop: anchor?.top ?? 0 };
+}
+export function restoreReviewReadingPosition(editor, checkpoint) {
+  const view = editor?.view; if (!view?.dom || !checkpoint) return false;
+  const host = scrollHost(view.dom);
+  if (view.state.doc.eq(checkpoint.doc)) {
+    try {
+      if (checkpoint.selection?.type === 'text') editor.commands.setTextSelection({ from: checkpoint.selection.anchor, to: checkpoint.selection.head });
+    } catch { /* scroll remains independent */ }
+    if (host) host.scrollTop = checkpoint.top;
+    return true;
+  }
+  if (!checkpoint.blockText || !host) return false;
+  const hits = [...view.dom.children].filter(x => x.textContent.trim().slice(0,1000) === checkpoint.blockText);
+  if (hits.length !== 1) return false;
+  host.scrollTop += hits[0].getBoundingClientRect().top - host.getBoundingClientRect().top - host.clientTop - checkpoint.blockTop;
+  return true;
+}

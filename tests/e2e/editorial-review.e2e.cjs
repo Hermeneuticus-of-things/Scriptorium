@@ -141,6 +141,7 @@ async function selectParagraph(page, editor, value) {
     await page.locator('[data-editorial-panel=audit]').click();
     const audit = page.getByTestId('passage-audit-panel');
     await audit.waitFor();
+    await audit.locator('summary').click();
     await page.locator('[data-editorial-review-drawer=audit]').waitFor();
     const marker = editor.locator('[data-audit-passage]');
     await selectParagraph(page, editor, anchor);
@@ -151,6 +152,11 @@ async function selectParagraph(page, editor, value) {
     await list.getByText(note, { exact: true }).waitFor();
     await marker.filter({ hasText: anchor }).waitFor();
     await list.getByText(/Deschisă$/).waitFor();
+    await audit.locator('[data-review-queue-filter=closed]').click();
+    assert.equal(await list.getByText(note, { exact: true }).count(), 0, 'Closed filter displayed open work');
+    await audit.locator('[data-review-queue-filter=open]').click();
+    await list.locator('[data-review-queue-state=open]').getByText(note, { exact: true }).waitFor();
+    await audit.locator('[data-review-queue-filter=all]').click();
     await list.getByRole('button', { name: 'Corectată', exact: true }).click();
     await eventually(() => list.getByRole('button', { name: 'Corectată', exact: true }).isDisabled(), 'review state persisted');
     await eventually(() => store.loadProject(dir).passageAudit?.some(row =>
@@ -168,9 +174,13 @@ async function selectParagraph(page, editor, value) {
     await editor.getByText(anchorEdited, { exact: true }).waitFor({ timeout: 15000 });
     await list.getByText(/De reverificat: pasajul s-a schimbat sau lipsește$/).waitFor();
     await marker.waitFor({ state: 'detached' });
+    await audit.locator('[data-review-queue-filter=recheck]').click();
+    await list.locator('[data-review-queue-state=recheck]').getByText(note, { exact: true }).waitFor();
+    assert(await list.getByRole('button', { name: 'Mergi la pasaj', exact: true }).isDisabled(), 'Stale passage was navigable');
     await list.getByText(note, { exact: true }).waitFor();
     await selectParagraph(page, editor, anchorEdited);
     await list.getByRole('button', { name: 'Leagă de selecția curentă', exact: true }).click();
+    await audit.locator('[data-review-queue-filter=all]').click();
     await eventually(async () => await list.getByText(/De reverificat:/).count() === 0, 'observation reattached to current passage');
     await marker.filter({ hasText: anchorEdited }).waitFor();
     await eventually(() => store.loadProject(dir).passageAudit?.some(row =>

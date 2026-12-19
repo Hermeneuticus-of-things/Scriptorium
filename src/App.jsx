@@ -16,6 +16,7 @@ import Inspector from './components/Inspector.jsx';
 import SnapshotManagerDialog from './components/SnapshotManagerDialog.jsx';
 import ChangesPanel from './components/ChangesPanel.jsx';
 import PassageAuditPanel from './components/PassageAuditPanel.jsx';
+import { captureReviewReadingPosition, restoreReviewReadingPosition } from './editor/readingAnchor.js';
 import AiPanel from './components/AiPanel.jsx';
 import { buildEditorialContext } from './lib/editorialContext.js';
 import EditorialPanel from './components/EditorialPanel.jsx';
@@ -290,6 +291,8 @@ export default function App({ api: apiProp }) {
   const [docsState, setDocs] = useState({}); // id -> html cache (main text)
   const [reviewPanel, setReviewPanel] = useState(null);
   const [reviewSelection, setReviewSelection] = useState(null);
+  const [auditReturn, setAuditReturn] = useState(null);
+  const auditReturnRef = useRef(null);
   const [reviewLoadError, setReviewLoadError] = useState('');
   const reviewRestoreBusy = useRef(new Set());
   const loadingDocs = useRef(new Map()); // id -> in-flight read; prevents duplicate IPC on fast navigation
@@ -1087,6 +1090,7 @@ export default function App({ api: apiProp }) {
   }), [docs, reviewNodes, reviewPanel, reviewVersions]);
   useEffect(() => {
     setReviewPanel(null); setReviewSelection(null); setReviewLoadError(''); setReviewVersions({});
+    auditReturnRef.current = null; setAuditReturn(null);
   }, [dir]);
   useEffect(() => {
     if (reviewPanel !== 'audit' || !globalThis.crypto?.subtle) return undefined;
@@ -3285,6 +3289,32 @@ export default function App({ api: apiProp }) {
     };
     setTimeout(() => tryOpen(), 20);
   };
+  const navigateAuditPassage = async (target) => {
+    const from = selectedId;
+    const targetId = target.id || target.docId;
+    if (dir && from && reviewNodes.some(n => n.id === targetId) && auditReturnRef.current?.dir !== dir) {
+      const cursor = captureReviewReadingPosition(editorRefs.current.get(from)?.editor);
+      const point = { dir, id: from, cursor };
+      auditReturnRef.current = point; setAuditReturn(point);
+    }
+    await openReviewPassage(target);
+  };
+  const returnFromAudit = async () => {
+    const point = auditReturnRef.current;
+    if (!point || point.dir !== dirNowRef.current) return;
+    auditReturnRef.current = null; setAuditReturn(null);
+    if (!reviewNodes.some(n => n.id === point.id)) return;
+    setView('editor'); await go(point.id);
+    if (!point.cursor) return;
+    const restore = (attempt = 0) => {
+      if (dirNowRef.current !== point.dir) return;
+      const editor = editorRefs.current.get(point.id)?.editor;
+      if (editor && !editor.isDestroyed && restoreReviewReadingPosition(editor, point.cursor)) return;
+      if (attempt < 12 && !editor) return setTimeout(() => restore(attempt + 1), 60);
+      setToast(englishReview ? 'The reading position changed; the original document is open.' : 'Locul de lectură s-a schimbat; documentul inițial este deschis.');
+    };
+    setTimeout(restore, 20);
+  };
   const restoreReviewPassage = async ({ id, expectedHtml, nextHtml }) => {
     const reviewing = dir;
     const p = projectRef.current;
@@ -4618,7 +4648,8 @@ export default function App({ api: apiProp }) {
               ? <ChangesPanel projectKey={dir} documents={reviewDocs} ready={!reviewLoadError && reviewDocs.length === reviewNodes.length}
                   onOpen={openReviewPassage} onRestore={api.restoreReviewedPassage ? restoreReviewPassage : undefined} language={settings.language} />
               : <PassageAuditPanel entries={project.passageAudit || []} documents={reviewDocs} activeDocumentId={auditActiveId}
-                  selection={reviewSelection?.anchor} onNavigate={openReviewPassage} onChange={updatePassageAudit} language={settings.language} />}
+                  selection={reviewSelection?.anchor} onNavigate={navigateAuditPassage} onChange={updatePassageAudit} language={settings.language}
+                  ready={!reviewLoadError && reviewDocs.length === reviewNodes.length} canReturn={auditReturn?.dir === dir} onReturn={returnFromAudit} />}
           </aside>
         )}
 
