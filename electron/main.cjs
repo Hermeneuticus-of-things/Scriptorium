@@ -909,6 +909,31 @@ handle('doc:write', (e, dir, id, kind, html) => {
   return true;
 });
 
+// A passage review restore is a compare-before-write operation, unlike an autosave.
+// Save a native snapshot before the splice is written. Never restore into another project,
+// a non-manuscript document or a body whose bytes have changed since the preview.
+handle('doc:restoreReviewedPassage', (e, dir, id, expectedHtml, nextHtml) => {
+  assertOpened(dir);
+  assertOwner(e.sender, dir);
+  if (typeof expectedHtml !== 'string' || typeof nextHtml !== 'string'
+      || expectedHtml.length > 10_000_000 || nextHtml.length > 10_000_000) {
+    return { ok: false, reason: 'invalid' };
+  }
+  return store.withProjectLock(dir, () => {
+    const p = store.loadProject(dir, { readOnly: true });
+    const draft = p.tree.find(node => node.root === 'draft');
+    const node = draft && store.findNode(draft.children, id);
+    if (!node || node.type !== 'text' || node.locked) return { ok: false, reason: 'locked' };
+    if (store.readDoc(dir, id, 'docs') !== expectedHtml) return { ok: false, reason: 'changed' };
+    if (expectedHtml === nextHtml) return { ok: false, reason: 'invalid' };
+    const snapshot = store.takeSnapshot(dir, id, readSettings().language === 'en'
+      ? 'Before restoring a reviewed passage' : 'Înainte de restaurarea pasajului');
+    store.writeDoc(dir, id, 'docs', nextHtml);
+    noteSelfWrite(path.join(dir, 'docs', id + '.html'), nextHtml);
+    dirtyDirs.add(path.resolve(dir));
+    return { ok: true, snapshot };
+  });
+});
 // MCP: the command an AI agent client uses to start the Pneuma Sofer MCP server for
 // the open project. Packaged builds run the server with Electron's own Node.
 handle('mcp:info', (_e, dir) => {

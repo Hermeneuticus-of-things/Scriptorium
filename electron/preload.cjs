@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('api', {
   copyIntoProject: (dir, target, ids) => call('project:copyInto', dir, target, ids),
   writeDoc: (dir, id, kind, html) => call('doc:write', dir, id, kind, html),
   takeSnapshot: (dir, id, name) => call('snap:take', dir, id, name),
+  restoreReviewedPassage: (dir, id, expectedHtml, nextHtml) => call('doc:restoreReviewedPassage', dir, id, expectedHtml, nextHtml),
   listSnapshots: (dir, id) => call('snap:list', dir, id),
   appendAuthorJournal: (dir, rows) => call('editorial:appendAuthorJournal', dir, rows),
   teamFiles: (dir) => call('team:files', dir),

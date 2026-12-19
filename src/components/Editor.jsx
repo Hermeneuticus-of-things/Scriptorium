@@ -25,6 +25,8 @@ import { resolveWikiLink, typewriterScroll } from '../editor/writing.js';
 import { PARSE_OPTIONS, htmlToDoc, replaceChangedRange } from '../editor/syncDoc.js';
 import { captureReadingAnchor, restoreReadingAnchor } from '../editor/readingAnchor.js';
 import { projectDocumentBody } from '../../lib/documentTitle.mjs';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import { collectCharacters, collectSceneHeadings } from '../lib/scriptFormats.js';
 import { countWords, textToHtml } from '../lib/text.js';
@@ -54,6 +56,50 @@ class DocumentTitle extends React.Component {
   }
 }
 
+// An observation can only target a text selection inside one textblock. Edge
+// whitespace is not part of the quote, and nearby text disambiguates repeats.
+function editorReviewSelection(ed) {
+  const sel = ed?.state.selection;
+  if (!sel || sel.empty || !sel.$from.sameParent(sel.$to) || !sel.$from.parent.isTextblock) return null;
+  const block = sel.$from.parent;
+  const before = block.textBetween(0, sel.$from.parentOffset, '', '\n');
+  const selected = block.textBetween(sel.$from.parentOffset, sel.$to.parentOffset, '', '\n');
+  const after = block.textBetween(sel.$to.parentOffset, block.content.size, '', '\n');
+  const quote = selected.trim();
+  if (!quote || quote.length > 2000) return null;
+  return { quote, prefix: (before + (selected.match(/^\s*/u)?.[0] || '')).slice(-80),
+    suffix: ((selected.match(/\s*$/u)?.[0] || '') + after).slice(0, 80) };
+}
+function exactReviewRange(doc, { quote, prefix = '', suffix = '', contextRequired = false }) {
+  if (typeof quote !== 'string' || !quote.trim() || quote.length > 8192) return null;
+  const hits = [];
+  doc.descendants((node, pos) => {
+    if (!node.isTextblock) return true;
+    const map = [];
+    let txt = '';
+    node.forEach((child, offset) => {
+      if (!child.isText) {
+        txt += '\n';
+        map.push(null);
+        return;
+      }
+      txt += child.text;
+      for (let i = 0; i < child.text.length; i++) map.push(pos + 1 + offset + i);
+    });
+    let cursor = 0;
+    for (let at; (at = txt.indexOf(quote, cursor)) >= 0; cursor = at + 1) {
+      const last = at + quote.length - 1;
+      if (map[at] == null || map[last] == null || map[last] - map[at] !== quote.length - 1) continue;
+      const context = (!prefix || txt.slice(0, at).endsWith(prefix)) &&
+        (!suffix || txt.slice(last + 1).startsWith(suffix));
+      hits.push({ from: map[at], to: map[last] + 1, context });
+    }
+    return false;
+  });
+  const narrowed = hits.filter(x => x.context);
+  const a = hits.length === 1 && !contextRequired ? hits[0] : narrowed.length === 1 ? narrowed[0] : null;
+  return a ? { from: a.from, to: a.to } : null;
+}
 const Editor = forwardRef(function Editor(
   {
     html,
@@ -79,6 +125,8 @@ const Editor = forwardRef(function Editor(
     onChange,
     onFocus,
     onSelectionStyle = null,
+    onReviewSelection = null,
+    reviewAnnotations = undefined,
     onTitleClick,
     scriptFormat = null,
     defaultFormatting = null,
@@ -175,6 +223,8 @@ const Editor = forwardRef(function Editor(
     }
     onChangeRef.current?.(storedTitlePrefix.current + out);
   };
+  const reviewSelectionRef = useRef(onReviewSelection);
+  reviewSelectionRef.current = onReviewSelection;
   const editor = useEditor(
     {
       extensions: buildExtensions({ smartQuotes, corrections, showInvisibles, getWords: () => wordsRef.current, getScriptFormat: () => scriptRef.current, getCharacters: () => charsRef.current, getSceneHeadings: () => scenesRef.current, getLinkTargets: () => linkTargetsRef.current, onMissingLink: (label, from) => createLinkRef.current && setWikiOffer({ label, from, folder: linkFolderRef.current }) }),
@@ -202,6 +252,7 @@ const Editor = forwardRef(function Editor(
       onBlur: () => flushRef.current(),
       onDestroy: () => flushRef.current(),
       onSelectionUpdate: ({ editor: ed }) => {
+        if (reviewSelectionRef.current) reviewSelectionRef.current(editorReviewSelection(ed));
         // Words in the selection for the footer ("Words: 37 of 1,234"); 0 = no selection.
         if (selWordsRef.current) {
           const { from, to, empty } = ed.state.selection;
@@ -384,6 +435,37 @@ const Editor = forwardRef(function Editor(
     return ok;
   }
 
+  // Anchored audit highlights are view decorations, never HTML marks stored in
+  // a manuscript, snapshots or exports. Revalidate only on changed text/observations.
+  const reviewAnnotationsRef = useRef(reviewAnnotations);
+  reviewAnnotationsRef.current = reviewAnnotations;
+  const reviewDecorationKey = useRef(null);
+  if (!reviewDecorationKey.current) reviewDecorationKey.current = new PluginKey('pneumaReviewPassages');
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return undefined;
+    const key = reviewDecorationKey.current;
+    const viewMarkers = doc => DecorationSet.create(doc,
+      (reviewAnnotationsRef.current || []).slice(0, 100).flatMap(row => {
+        if (!row || row.decision === 'corrected') return [];
+        const match = exactReviewRange(doc, row);
+        return match ? [Decoration.inline(match.from, match.to, { 'data-audit-passage': String(row.id), class: 'audit-passage-anchor' })] : [];
+      }));
+    editor.registerPlugin(new Plugin({
+      key,
+      state: {
+        init: (_, state) => viewMarkers(state.doc),
+        apply: (tr, old, _, state) => tr.docChanged || tr.getMeta(key) ? viewMarkers(state.doc) : old,
+      },
+      props: { decorations(state) { return key.getState(state); } },
+    }));
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); };
+  }, [editor]);
+  const reviewSignature = JSON.stringify(reviewAnnotations || []);
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && reviewDecorationKey.current.getState(editor.state) !== undefined) {
+      editor.view.dispatch(editor.state.tr.setMeta(reviewDecorationKey.current, true));
+    }
+  }, [editor, reviewSignature]);
   useImperativeHandle(
     ref,
     () => ({
@@ -524,6 +606,14 @@ const Editor = forwardRef(function Editor(
       },
       // Splits the document at the cursor. Returns {before, after, title} as HTML;
       // the title is the selected text, if any.
+      getReviewSelection: () => editorReviewSelection(editor),
+      findReviewPassage: (anchor) => {
+        if (!editor || editor.isDestroyed || !anchor) return false;
+        const range = exactReviewRange(editor.state.doc, anchor);
+        if (!range) return false;
+        return editor.chain().focus().setTextSelection(range).scrollIntoView().run();
+      },
+
       openFind: () => setShowFind(true),
       openFormatFind: () => setShowFormatFind(true),
       // Edit › Find › Find Next / Previous / Use Selection for Find.

@@ -1,4 +1,4 @@
-import { titleRenamePatch } from '../lib/documentTitle.mjs';
+import { titleRenamePatch, projectDocumentBody } from '../lib/documentTitle.mjs';
 import { isCommandApplicable } from './lib/commandApplicability.js';
 import { commandItem, commandGroup } from './lib/commands.js';
 import { addBacklinks, addedLinks, insertLinkedDoc } from './lib/backlinks.js';
@@ -14,6 +14,8 @@ import Corkboard from './components/Corkboard.jsx';
 import Outliner from './components/Outliner.jsx';
 import Inspector from './components/Inspector.jsx';
 import SnapshotManagerDialog from './components/SnapshotManagerDialog.jsx';
+import ChangesPanel from './components/ChangesPanel.jsx';
+import PassageAuditPanel from './components/PassageAuditPanel.jsx';
 import AiPanel from './components/AiPanel.jsx';
 import { buildEditorialContext } from './lib/editorialContext.js';
 import EditorialPanel from './components/EditorialPanel.jsx';
@@ -286,6 +288,10 @@ export default function App({ api: apiProp }) {
   const [dir, setDir] = useState(null);
   const [project, setProject] = useState(null);
   const [docsState, setDocs] = useState({}); // id -> html cache (main text)
+  const [reviewPanel, setReviewPanel] = useState(null);
+  const [reviewSelection, setReviewSelection] = useState(null);
+  const [reviewLoadError, setReviewLoadError] = useState('');
+  const reviewRestoreBusy = useRef(new Set());
   const loadingDocs = useRef(new Map()); // id -> in-flight read; prevents duplicate IPC on fast navigation
   // Typing does not go through React state on every keystroke: re-rendering App (and every
   // project-wide derived value: word counts, auto-complete words, target checks, binder,
@@ -1064,6 +1070,37 @@ export default function App({ api: apiProp }) {
     setQueued(0);
   };
   const dirNowRef = useRef(null);
+
+  // Text cache supplies the current renderer revision. Hashes are calculated on the
+  // raw HTML only while the audit drawer is open, with stale versions never reused.
+  const [reviewVersions, setReviewVersions] = useState({});
+  const reviewNodes = useMemo(() => reviewPanel && project
+    ? flatten(project.tree.find(n => n.root === 'draft')?.children || []).filter(n => n.type === 'text') : [], [reviewPanel, project?.tree]);
+  const reviewDocs = useMemo(() => reviewNodes.flatMap(n => {
+    const html = docs[n.id];
+    if (typeof html !== 'string') return [];
+    const known = reviewVersions[n.id];
+    return [{ id: n.id, title: n.title, html,
+      text: reviewPanel === 'audit' ? htmlToText(projectDocumentBody(n, html).html) : '',
+      version: known?.html === html ? known.hash : undefined,
+      dirty: pending.current.has(n.id + '|docs') || typed.current.has(n.id) }];
+  }), [docs, reviewNodes, reviewPanel, reviewVersions]);
+  useEffect(() => {
+    setReviewPanel(null); setReviewSelection(null); setReviewLoadError(''); setReviewVersions({});
+  }, [dir]);
+  useEffect(() => {
+    if (reviewPanel !== 'audit' || !globalThis.crypto?.subtle) return undefined;
+    let active = true;
+    const need = reviewNodes.filter(n => typeof docs[n.id] === 'string').map(n => [n.id, docs[n.id]]);
+    Promise.all(need.map(async ([id, html]) => {
+      const known = reviewVersions[id];
+      if (known?.html === html) return [id, known];
+      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
+      return [id, { html, hash: Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('') }];
+    })).then(values => { if (active) setReviewVersions(Object.fromEntries(values)); }).catch(() => {});
+    return () => { active = false; };
+  }, [reviewPanel, reviewNodes, docs]);
+
   dirNowRef.current = dir;
   useEffect(() => {
     const back = () => flushRef.current?.();
@@ -3200,6 +3237,95 @@ export default function App({ api: apiProp }) {
     if (Object.keys(loaded).length) setDocs((d) => ({ ...loaded, ...d }));
     return { ...loaded, ...docsNow() };
   };
+
+  const englishReview = String(settings.language || 'ro').startsWith('en');
+  const labelChanges = englishReview ? 'What changed' : 'Ce s-a schimbat';
+  const labelAudit = englishReview ? 'Passage audit' : 'Audit la pasaj';
+  const captureReviewSelection = (id, value) => {
+    if (reviewPanel !== 'audit') return;
+    if (value) setReviewSelection({ id, anchor: value });
+  };
+  const openReviewPanel = async mode => {
+    if (reviewPanel === mode) { setReviewPanel(null); return; }
+    const reviewing = dir;
+    setReviewPanel(mode);
+    setReviewLoadError('');
+    if (mode === 'audit') {
+      const id = activeId.current || selectedId;
+      const h = editorRefs.current.get(id) || editorRefs.current.get(selectedId);
+      const selection = h?.getReviewSelection?.();
+      if (selection) setReviewSelection({ id, anchor: selection });
+    }
+    try {
+      // Only fetch manuscript documents for these panels, never research, trash or notes.
+      const ids = flatten(project.tree.find(n => n.root === 'draft')?.children || []).filter(n => n.type === 'text').map(n => n.id);
+      const loaded = {};
+      for (let i = 0; i < ids.length; i += 6) {
+        const batch = ids.slice(i, i + 6).filter(id => docsNow()[id] === undefined);
+        const entries = await Promise.all(batch.map(async id => [id, await api.readDoc(reviewing, id, 'docs')]));
+        if (dirNowRef.current !== reviewing) return;
+        for (const [id, body] of entries) loaded[id] = body;
+      }
+      if (dirNowRef.current === reviewing && Object.keys(loaded).length) setDocs(d => ({ ...loaded, ...d }));
+    } catch (e) { if (dirNowRef.current === reviewing) setReviewLoadError(e?.message || String(e)); }
+  };
+  const openReviewPassage = async ({ id, docId, anchor, quote, prefix, suffix }) => {
+    const target = id || docId;
+    if (!reviewNodes.some(n => n.id === target)) return;
+    const reviewing = dir;
+    setView('editor');
+    await go(target);
+    const targetAnchor = anchor?.text ? { quote: anchor.text } : quote ? { quote, prefix, suffix } : null;
+    if (!targetAnchor) return;
+    const tryOpen = (attempt = 0) => {
+      if (dirNowRef.current !== reviewing) return;
+      if (editorRefs.current.get(target)?.findReviewPassage?.(targetAnchor)) return;
+      if (attempt < 12) setTimeout(() => tryOpen(attempt + 1), 60);
+      else setToast(englishReview ? 'Passage changed or could not be located exactly.' : 'Pasajul s-a schimbat sau nu mai poate fi localizat exact.');
+    };
+    setTimeout(() => tryOpen(), 20);
+  };
+  const restoreReviewPassage = async ({ id, expectedHtml, nextHtml }) => {
+    const reviewing = dir;
+    const p = projectRef.current;
+    const node = findNode(p?.tree.find(n => n.root === 'draft')?.children || [], id);
+    const denied = englishReview ? 'The passage changed or is still being edited. Refresh and retry.' : 'Pasajul s-a schimbat sau este în curs de editare. Actualizează lista și încearcă din nou.';
+    if (!node || node.type !== 'text' || node.locked || team.lockOf(id) || !api.restoreReviewedPassage) return { ok:false, reason: denied };
+    if (reviewRestoreBusy.current.has(id) || typed.current.has(id) || pending.current.has(id + '|docs') || docsNow()[id] !== expectedHtml) {
+      return { ok:false, reason: denied };
+    }
+    const handles = [id, 'split:' + id, 'copy:' + id].map(k => editorRefs.current.get(k)).filter(Boolean);
+    if (handles.some(h => h.getHtml?.() !== expectedHtml)) return { ok:false, reason: denied };
+    reviewRestoreBusy.current.add(id);
+    const editable = [...new Set(handles.map(h => h.editor).filter(e => e?.isEditable))];
+    for (const e of editable) e.setEditable(false, false);
+    try {
+      const result = await api.restoreReviewedPassage(reviewing, id, expectedHtml, nextHtml);
+      if (!result?.ok) return { ok:false, reason: denied };
+      if (dirNowRef.current === reviewing) {
+        const actual = await api.readDoc(reviewing, id, 'docs');
+        if (dirNowRef.current !== reviewing) return { ok:true };
+        if (actual !== nextHtml) return { ok:false, reason: denied };
+        diskDocs.current.set(id, actual);
+        setDocs(d => ({ ...d, [id]: actual }));
+        setEditorHtml(id, actual);
+      }
+      return { ok:true };
+    } catch (e) {
+      return { ok:false, reason: e?.message || denied };
+    } finally {
+      reviewRestoreBusy.current.delete(id);
+      for (const e of editable) if (!e.isDestroyed) e.setEditable(true, false);
+    }
+  };
+  const updatePassageAudit = entries => {
+    if (!Array.isArray(entries) || entries.length > 2000) throw new Error(englishReview ? 'Too many annotations.' : 'Prea multe observații.');
+    const live = projectRef.current;
+    if (!live || dirNowRef.current !== dir) throw new Error(englishReview ? 'Project changed.' : 'Proiectul s-a schimbat.');
+    saveProject({ ...live, passageAudit: entries });
+  };
+  const auditActiveId = reviewSelection?.id || selectedId;
+
   const showWholeBook = (v) => loadAllDocs().then(() => setView(v)).catch(report);
   const manuscriptDocs = async () => {
     const all = await loadAllDocs();
@@ -4022,6 +4148,8 @@ export default function App({ api: apiProp }) {
           </nav>
         )}
         {toolbars.top.map((id, i) => renderTopItem(id, i))}
+        <button type="button" data-editorial-panel="changes" aria-pressed={reviewPanel === 'changes'} onClick={() => openReviewPanel('changes')}>{labelChanges}</button>
+        <button type="button" data-editorial-panel="audit" aria-pressed={reviewPanel === 'audit'} onClick={() => openReviewPanel('audit')}>{labelAudit}</button>
         {/* AI status on the bar: green when AI is on with a working key, red otherwise; the box turns it on/off. */}
         <label hidden={settings.hasApiKey !== true}
           className={`ai-status ${aiEnabled && settings.hasApiKey ? 'on' : 'off'}`}
@@ -4221,6 +4349,8 @@ export default function App({ api: apiProp }) {
                   api.setSettings({ showInvisibles: v }).catch(report);
                 }}
                 ref={(r) => registerRef(selected.id, r)}
+                onReviewSelection={reviewPanel === 'audit' ? anchor => captureReviewSelection(selected.id, anchor) : null}
+                reviewAnnotations={reviewPanel === 'audit' ? (project.passageAudit || []).filter(note => note.docId === selected.id) : undefined}
                 html={docs[selected.id] || ''}
                 canonicalTitleNode={selected}
                 title={selected.title}
@@ -4400,6 +4530,8 @@ export default function App({ api: apiProp }) {
                   commentColor={settings.commentColor || ''}
                   authorName={settings.authorName || project.author || ''}
                   ref={(r) => registerRef(mainIds.has(splitNode.id) ? `split:${splitNode.id}` : splitNode.id, r)}
+                onReviewSelection={reviewPanel === 'audit' ? anchor => captureReviewSelection(splitNode.id, anchor) : null}
+                reviewAnnotations={reviewPanel === 'audit' ? (project.passageAudit || []).filter(note => note.docId === splitNode.id) : undefined}
                   html={docs[splitNode.id] || ''}
                   canonicalTitleNode={splitNode}
                   title={splitNode.title}
@@ -4455,6 +4587,8 @@ export default function App({ api: apiProp }) {
                 corrections={corrections}
                 defaultFormatting={project.defaultFormatting}
                 ref={(r) => registerRef(`copy:${copyNode.id}`, r)}
+                onReviewSelection={reviewPanel === 'audit' ? anchor => captureReviewSelection(copyNode.id, anchor) : null}
+                reviewAnnotations={reviewPanel === 'audit' ? (project.passageAudit || []).filter(note => note.docId === copyNode.id) : undefined}
                 html={docs[copyNode.id] || ''}
                 canonicalTitleNode={copyNode}
                 title={copyNode.title}
@@ -4470,6 +4604,23 @@ export default function App({ api: apiProp }) {
             </div>
           )}
         </section>
+
+
+        {reviewPanel && !composition && (
+          <aside className="editorial-review-drawer" data-editorial-review-drawer={reviewPanel}
+            aria-label={reviewPanel === 'changes' ? labelChanges : labelAudit} key={dir + ':' + reviewPanel}>
+            <div className="editorial-review-heading">
+              <strong>{reviewPanel === 'changes' ? labelChanges : labelAudit}</strong>
+              <button type="button" onClick={() => setReviewPanel(null)} aria-label={englishReview ? 'Close review panel' : 'Închide panoul de revizie'}>×</button>
+            </div>
+            {reviewLoadError && <p role="alert">{reviewLoadError}</p>}
+            {reviewPanel === 'changes'
+              ? <ChangesPanel projectKey={dir} documents={reviewDocs} ready={!reviewLoadError && reviewDocs.length === reviewNodes.length}
+                  onOpen={openReviewPassage} onRestore={api.restoreReviewedPassage ? restoreReviewPassage : undefined} language={settings.language} />
+              : <PassageAuditPanel entries={project.passageAudit || []} documents={reviewDocs} activeDocumentId={auditActiveId}
+                  selection={reviewSelection?.anchor} onNavigate={openReviewPassage} onChange={updatePassageAudit} language={settings.language} />}
+          </aside>
+        )}
 
         {/* Only panels that will actually render open the side column (Research alone; no empty column when AI is off).
             Directiva autor: Inspectorul este Inspector — AI-ul are propria fereastră (.ai-window), niciodată coloana Inspectorului. */}
