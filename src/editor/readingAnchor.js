@@ -60,4 +60,3 @@ export function restoreReadingAnchor(view, anchor, mapping) {
   if (Math.abs(current - top) > 0.5) host.scrollTop += current - top;
   return true;
 }
-
