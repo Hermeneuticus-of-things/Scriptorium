@@ -64,7 +64,14 @@ const watchdog = setTimeout(() => {
   log('text saved:', /dimineață rece — și „frig”…/.test(onDisk), onDisk.match(/Era[^<]*/)?.[0]);
   // 3. Compile DOCX, PDF, EPUB via the Compile dialog
   for (const [fmt, label] of [['docx', 'Word'], ['pdf', 'PDF'], ['epub', 'EPUB']]) {
-    await win.locator('button[title^="Compilează"]').first().click();
+    await app.evaluate(({ BrowserWindow }) => {
+      const file = global.__lastMenu?.items[0];
+      if (file?.label !== 'Fi\u0219ier') throw new Error('Native File menu missing');
+      const item = file.submenu?.items.find(i => i.id === 'compile');
+      const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('index.html'));
+      if (!item?.enabled || !win) throw new Error('Compile is unavailable in native File menu');
+      item.click(item, win, {});
+    });
     await win.waitForSelector('text=Compilează pentru');
     const sel = win.locator('select').filter({ has: win.locator(`option[value="${fmt}"]`) }).first();
     await sel.selectOption(fmt);

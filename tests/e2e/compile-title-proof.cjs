@@ -19,14 +19,33 @@ const ROOT = path.join(__dirname, '../..');
   store.writeDoc(dir, doc.id, 'docs', '<h1>Previous heading</h1><p>Fixture body</p>');
   const app = await _electron.launch({ executablePath: require('electron'), args: ['.', '--no-sandbox', '--user-data-dir=' + path.join(temp, 'config')], cwd: ROOT });
   try {
-    await app.evaluate(({dialog}, dir) => {
+    await app.evaluate(({dialog, Menu}, dir) => {
+      const build = Menu.buildFromTemplate;
+      Menu.buildFromTemplate = function(items) {
+        const menu = build.call(Menu, items);
+        if (menu.items[0]?.submenu?.items.some(i => i.id === 'compile')) global.__proofFileMenu = menu.items[0];
+        return menu;
+      };
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
       dialog.showSaveDialog = async () => { throw Error('Proof opened the save dialog'); };
     }, dir);
     const page = await app.firstWindow(); page.setDefaultTimeout(8000);
     await page.getByRole('button', { name: /Deschide.*proiect Pneuma Sofer|Open.*Pneuma Sofer project/i }).first().click();
     await page.locator('.pane .ProseMirror').first().waitFor();
-    await page.locator('button[data-command-id=compile]').first().click();
+    const clickCompile = () => app.evaluate(({ BrowserWindow, Menu }) => {
+      const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('index.html'));
+      const file = global.__proofFileMenu || (win?.getMenu?.() || Menu.getApplicationMenu())?.items[0];
+      const item = file?.submenu?.items.find(i => i.id === 'compile');
+      if (!item?.enabled || !win) return false;
+      item.click(item, win, {});
+      return true;
+    });
+    let dispatched = false;
+    for (let i = 0; i < 50 && !dispatched; i++) {
+      dispatched = await clickCompile();
+      if (!dispatched) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert(dispatched, 'Compile is unavailable in native File menu');
     const dlg = page.locator('.compile-dialog');
     await dlg.waitFor();
     const projectBefore = fs.readFileSync(path.join(dir, 'project.json'), 'utf8');
