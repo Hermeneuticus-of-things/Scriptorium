@@ -16,6 +16,9 @@ describe('menu tiers', () => {
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...MENU_GROUPS].sort());
   });
+  it('File comes first, independent of application/project settings', () => {
+    expect(MENU_GROUPS[0]).toBe('file');
+  });
   it('every registered command sits in a known menu', () => {
     expect(entries.length).toBeGreaterThan(100);
     for (const e of entries) expect(MENU_GROUPS, e.id).toContain(e.group);

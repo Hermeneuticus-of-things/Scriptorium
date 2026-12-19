@@ -62,7 +62,7 @@ describe('menu layout', () => {
   });
   it('Format and Window are menus of their own, in the bar order; submenus group commands', () => {
     // Menu reorg 2026-10-31: Program first (APPLICATION), File + Project (PROJECT), workflow menus, Window + Help.
-    expect(MENU_GROUPS).toEqual(['app', 'file', 'project', 'edit', 'insert', 'format', 'document', 'view', 'nav', 'tools', 'ai', 'window', 'help']);
+    expect(MENU_GROUPS).toEqual(['file', 'project', 'app', 'edit', 'insert', 'format', 'document', 'view', 'nav', 'tools', 'ai', 'window', 'help']);
     expect(layout.map((m) => m.group)).toEqual(['file', 'edit', 'format', 'view', 'nav', 'ai', 'window']);
     expect(layout.find((m) => m.group === 'format').items[0].id).toBe('styles');
     expect(layout.find((m) => m.group === 'edit').items.some((x) => x.label === 'group.format')).toBe(false);

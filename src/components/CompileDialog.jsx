@@ -12,6 +12,7 @@ import { exportFormatFile, formatFileName, importFormatFile, FORMAT_FILE_EXT } f
 import { uiPrompt } from '../lib/uiPrompt.jsx';
 import { registerDialogSurface, closeTopModal } from '../lib/focusDialogs.js';
 import { Icon } from './Icons.jsx';
+import CompileTitleProof from './CompileTitleProof.jsx';
 
 function readPresets() {
   try {
@@ -121,7 +122,7 @@ function newCustomId(prefix = 'custom') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export default function CompileDialog({ api, dir, project, selectionIds = [], onProjectChange, onClose, onError, focusEngine }) {
+export default function CompileDialog({ api, dir, project, selectionIds = [], onProjectChange, onClose, onError, focusEngine, onOpenNode }) {
   const pc = project.compile || {};
   const [formats, setFormats] = useState(() => (Array.isArray(pc.formats) ? clone(pc.formats) : []));
   // Global formats (userData/compile-formats.json), shared by all projects.
@@ -374,6 +375,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
     const next = { ...project, compile: settings() };
     // An empty list stays absent on the project, so project.json keeps "feature off".
     if (projReps.length) next.replacements = projReps;
+    else delete next.replacements;
     onProjectChange(next);
     return next;
   };
@@ -443,6 +445,23 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
       setBusy(false);
     }
   };
+
+  // Bind the proof to the options visible when it was requested. Show no stale rows after edits.
+  const proofKey = JSON.stringify([project, selectionIds, settings(), format, projReps]);
+  const [proofResult, setProofResult] = useState(null);
+  const showProof = async () => {
+    setBusy(true);
+    try {
+      const current = { ...project, compile: settings(), replacements: projReps };
+      const opts = await buildOptions(current);
+      setProofResult({ key: proofKey, data: await api.compileTitleProof(dir, current, output, opts) });
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const proof = proofResult?.key === proofKey ? proofResult.data : null;
 
   const showPreview = async () => {
     setBusy(true);
@@ -1203,11 +1222,13 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 
 
 
+        {proof && <CompileTitleProof proof={proof} onClose={() => setProofResult(null)} onOpenNode={onOpenNode} />}
         {done && <p className="ok">Salvat: {done}</p>}
         <div className="actions cd-actions">
           <button type="button" onClick={onClose}>{tr('btn.close')}</button>
           <button type="button" onClick={persist}>{tr('ui.compileDialog.salveaza_setarile')}</button>
           <button type="button" disabled={busy} onClick={showPreview}>{tr('ui.common.previzualizare')}</button>
+          {api.compileTitleProof && <button type="button" disabled={busy} onClick={showProof}>{tr('ui.compileProof.open')}</button>}
           <button type="button" className="primary" disabled={busy} onClick={run}>{busy ? tr('ui.compileDialog.se_compileaza') : tr('ui.compileDialog.compileaza')}</button>
         </div>
 

@@ -186,6 +186,18 @@ async function selectParagraph(page, editor, value) {
     await eventually(() => store.loadProject(dir).passageAudit?.some(row =>
       row.docId === a.id && row.quote === anchorEdited && row.previousAnchor?.quote === anchor), 'reattachment and old anchor persisted');
     await list.getByRole('button', { name: 'Mergi la pasaj', exact: true }).click();
+    await audit.locator('[data-review-queue-return]').click();
+    await audit.locator('[data-review-queue-return]').waitFor({ state: 'hidden' });
+    await page.locator('[data-editorial-panel=audit]').click();
+    await binder(b).click();
+    await editor.getByText(unchanged, { exact: true }).waitFor();
+    await selectParagraph(page, editor, unchanged);
+    await page.locator('[data-editorial-panel=audit]').click();
+    await audit.getByRole('button', { name: /Mergi la pasaj/ }).click();
+    await editor.getByText(anchorEdited, { exact: true }).waitFor();
+    await audit.locator('[data-review-queue-return]').click();
+    await editor.getByText(unchanged, { exact: true }).waitFor();
+    await eventually(() => page.evaluate(() => window.getSelection().toString()).then(x => x === unchanged), 'returned to initial reading selection');
     assert.equal(errors.length, 0, errors.join('\n'));
     console.log('PASS Audit: anchored observation, review, staleness scoped to passage, and reattachment');
   } finally {

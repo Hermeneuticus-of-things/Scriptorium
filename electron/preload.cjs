@@ -153,6 +153,7 @@ contextBridge.exposeInMainWorld('api', {
   },
   exportCompiled: (dir, project, format, options) => call('compile:export', dir, project, format, options),
   exportCompileFormat: (fileName, text) => call('compile:exportFormat', fileName, text),
+  compileTitleProof: (dir, project, format, options) => call('compile:titleProof', dir, project, format, options),
   previewCompiled: (dir, project, options) => call('compile:preview', dir, project, options),
   exportScript: (format, html, title) => call('script:export', format, html, title),
   exportScriv: (dir, project) => call('v04:exportScriv', dir, project),

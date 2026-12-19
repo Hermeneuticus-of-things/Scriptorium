@@ -16,10 +16,10 @@ const SCOPES = () => ([
 const fmt = (n) => Number(n || 0).toLocaleString(uiLocale());
 
 // P10: one Proiect entry (Statistici…). onLiveText opens the live selection window (TextStatsPanel) and closes the dialog.
-export default function StatisticsDialog({ project, docs, selectionIds, onClose, onLiveText }) {
+export default function StatisticsDialog({ project, docs, selectionIds, onClose, onLiveText, initialTab = 'project' }) {
   const [mainTab, setMainTab] = useState('stats');
-  const [textOpen, setTextOpen] = useState(false);
-  const [tab, setTab] = useState('project');
+  const [textOpen, setTextOpen] = useState(initialTab !== 'project');
+  const [tab, setTab] = useState(initialTab);
   const [scope, setScope] = useState('draft');
   const [minLength, setMinLength] = useState(4);
   const [withStopwords, setWithStopwords] = useState(false);
@@ -32,6 +32,7 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
     [scope, selectionIds, hasSelection],
   );
   const stats = useMemo(() => projectStats(project, docs, opts), [project, docs, opts]);
+  const manuscript = useMemo(() => projectStats(project, docs, { scope: 'draft' }), [project, docs]);
   const compiled = useMemo(() => projectStats(project, docs, { scope: 'compile' }), [project, docs]);
   const selStats = useMemo(
     () => (hasSelection ? projectStats(project, docs, { scope: 'all', selectionIds }) : null),
@@ -84,7 +85,7 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
         {mainTab === 'stats' && (
         <>
         <div className="stats-compare">
-          {[[t('ui.statisticsDialog.manuscris_compilat'), compiled, 'compiled'], [t('ui.statisticsDialog.selectie'), selStats, 'selection']].map(([title, st, k]) => (
+          {[[t('ui.stats.manuscris'), manuscript, 'manuscript'], [t('ui.statisticsDialog.manuscris_compilat'), compiled, 'compiled'], [t('ui.statisticsDialog.selectie'), selStats, 'selection']].map(([title, st, k]) => (
             <section key={k} aria-label={title} data-stats={k}>
               <h3>{title}</h3>
               {st ? (
@@ -93,6 +94,7 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
                   <dt>{fmt(st.chars)}</dt><dd>{t('ui.statisticsDialog.caractere_cu_spatii')}</dd>
                   <dt>~{fmt(Math.round((st.words || 0) / 250))}</dt><dd>{t('ui.statisticsDialog.pagini_tiparite')}</dd>
                   <dt>~{fmt(Math.round((st.words || 0) / 300))}</dt><dd>{t('ui.statisticsDialog.pagini_carte_aprox')}</dd>
+                  <dt>~{fmt(st.readingMinutes)}</dt><dd>{t('ui.statisticsDialog.minute_de_lectura')}</dd>
                 </dl>
               ) : (
                 <p className="muted">{t('ui.statisticsDialog.nicio_selectie')}</p>

@@ -1170,7 +1170,7 @@ function buildAppMenu(win, spec) {
     { type: 'separator' },
     { label: 'Instrumente pentru dezvoltatori', role: 'toggleDevTools', accelerator: 'F12' } // Ctrl+Shift+I is the Inspector,
   ];
-  const helpMenu = template.find((m, i) => spec[i] && spec[i].items.some((it) => it !== '-' && it.id === 'help'));
+  const helpMenu = template.find((m, i) => spec[i] && spec[i].items.some((it) => it !== '-' && (it.id === 'help' || it.commandId === 'help')));
   if (helpMenu) helpMenu.submenu.push(...extra);
   else template.push({ label: 'Ajutor', submenu: extra.slice(1) });
   return Menu.buildFromTemplate(template);
@@ -1569,6 +1569,11 @@ handle('snap:export', async (e, dir, id, file, docTitle) => {
 // Personal spelling dictionary (Options → Corrections).
 handle('spell:listWords', (e) => e.sender.session.listWordsInSpellCheckerDictionary());
 handle('spell:removeWord', (e, word) => e.sender.session.removeWordFromSpellCheckerDictionary(String(word)));
+
+handle('compile:titleProof', (_e, dir, project, format, options) => {
+  assertOpened(dir);
+  return compile.compileTitleProof(project, (id) => store.readDoc(dir, id), format, options);
+});
 
 handle('compile:preview', (_e, dir, project, options) => {
   assertOpened(dir);

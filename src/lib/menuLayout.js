@@ -14,10 +14,30 @@ export const MENU_TIERS = {
   project: ['file', 'project'],
   workflow: ['edit', 'insert', 'format', 'document', 'view', 'nav', 'tools', 'ai'],
 };
-// Menu bar order: Program, File, Project, Edit, Insert, Format, Documents, View, Navigate, Tools, AI, Window, Help.
-export const MENU_GROUPS = ['app', 'file', 'project', 'edit', 'insert', 'format', 'document', 'view', 'nav', 'tools', 'ai', 'window', 'help'];
+// File is always the first menu when available, on startup and in the editor.
+export const MENU_GROUPS = ['file', 'project', 'app', 'edit', 'insert', 'format', 'document', 'view', 'nav', 'tools', 'ai', 'window', 'help'];
 // Commands that configure the PROGRAM (not a project, not the text): only in the Program menu.
 export const PROGRAM_COMMANDS = ['settings', 'shortcuts', 'customizeToolbar'];
+// Payloads give these actions stable native menu identifiers across renderer updates.
+export const fileMenuAction = (id, label, action, payload = {}, disabled = false) => ({
+  commandId: id, label, action, payload, disabled,
+});
+
+export function fileProjectItems({ label, onNew, onOpen, onRecent, recent = [], currentDir }) {
+  const valid = recent.filter(row => row?.dir && typeof row.dir === 'string').slice(0, 15);
+  return [
+    fileMenuAction('fileNewProject', label('menu.fileNewProject'), onNew),
+    fileMenuAction('fileOpenProject', label('menu.fileOpenProject'), onOpen),
+    valid.length
+      ? { label: label('menu.fileRecentProjects'), submenu: valid.map(row => {
+          const unavailableReason = row.missing ? label('menu.fileRecentMissing') : row.dir === currentDir ? label('menu.fileRecentCurrent') : '';
+          return { ...fileMenuAction('fileOpenRecent', String(row.title || row.dir), () => onRecent(row.dir),
+            { dir: row.dir }, Boolean(unavailableReason)), unavailableReason };
+        }) }
+      : { ...fileMenuAction('fileNoRecent', label('menu.fileRecentProjects'), undefined, {}, true), unavailableReason: label('menu.fileRecentEmpty') },
+  ];
+}
+
 export const tierOf = (group) => Object.keys(MENU_TIERS).find((k) => MENU_TIERS[k].includes(group)) || null;
 
 // Commands that need AI: left out of every menu (and shortcut) while AI is off (directivă autor
@@ -34,7 +54,7 @@ export const AI_ONLY_COMMANDS = new Set([
 // Submenus per menu: [label key, command ids]. A submenu takes the place of its first command.
 export const SUBMENUS = {
   file: [
-    ['menu.import', ['import', 'importFiles', 'importOpml', 'importWeb', 'transcribeAudio', 'importZotero', 'importBib', 'importBundle']],
+    ['menu.import', ['import', 'importFiles', 'importOpml', 'importWeb', 'transcribeAudio', 'importZotero', 'importBib', 'importBundle', 'convertScrivProject']],
     ['menu.export', ['exportFiles', 'exportScriv', 'exportLatex', 'exportPandoc', 'exportMmd', 'exportFdx', 'exportFountain', 'exportBundle', 'editorPackage']], // saveTemplate: top level of File (G4)
     ['menu.sync', ['syncOut', 'syncIn']],
     ['menu.print', ['pageSetup', 'printPreview', 'print']],

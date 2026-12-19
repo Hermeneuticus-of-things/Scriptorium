@@ -6,7 +6,7 @@ import { uiPrompt } from './lib/uiPrompt.jsx';
 import { getHTMLFromFragment } from '@tiptap/core';
 import { keyFromEvent, shortcutFor } from './lib/commands.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import Home from './components/Home.jsx';
+import Home, { orderRecent } from './components/Home.jsx';
 import Binder from './components/Binder.jsx';
 import Editor from './components/Editor.jsx';
 import Scrivenings from './components/Scrivenings.jsx';
@@ -72,7 +72,7 @@ import ResearchPanel from './components/ResearchPanel.jsx';
 import AiJobBar from './components/AiJobBar.jsx';
 import McpConnectDialog from './components/McpConnectDialog.jsx';
 import ProjectAiSettingsDialog from './components/ProjectAiSettingsDialog.jsx';
-import { buildMenuLayout, nativeMenuSpec, AI_ONLY_COMMANDS } from './lib/menuLayout.js';
+import { buildMenuLayout, nativeMenuSpec, fileMenuAction, fileProjectItems, AI_ONLY_COMMANDS } from './lib/menuLayout.js';
 import { editorMenus } from './lib/editorMenus.js';
 import FloatingInspector from './components/FloatingInspector.jsx';
 import CompositionBar from './components/CompositionBar.jsx';
@@ -223,10 +223,10 @@ function saveUi(dir, ui) {
   }
 }
 
-// Native application menu. Rendered only while a project is open. The spec is sent only when it
+// Native application menu for both Home and the open project. The spec is sent only when it
 // actually changes (real dependency: its JSON), not after every render; the main process defers
 // applying it while a native popup is open and updates enabled flags in place when the structure
-// is unchanged. Unmounting (project closed) clears the window menu.
+// is unchanged. The layout changes when a project opens or closes.
 function NativeMenuSync({ api, layout, actionsRef }) {
   const { spec, actions } = nativeMenuSpec(layout || []);
   actionsRef.current = actions; // fresh closures every render; ids are stable
@@ -2854,8 +2854,14 @@ export default function App({ api: apiProp }) {
     const title = await uiPrompt(tr('ui.app.titlul_copiei'), tr('ui.app.x_copie', { title: project.title }));
     if (!title) return;
     await flush();
+    if (pending.current.size || typed.current.size) throw new Error(tr('menu.fileSwitchPending'));
     const copy = await api.saveProjectAs(dir, title);
-    if (copy) await openResult(copy);
+    if (copy) {
+      // The copy operation writes the new project but does not give this window its native lock.
+      const opened = await api.openProject(copy.dir);
+      if (opened) await openResult(opened);
+      setSettings(await api.getSettings());
+    }
   };
   // File > Print Preview / Print: current document or selected binder documents, with the Page Setup.
   const openPrintPreview = (pageSetup) =>
@@ -3010,9 +3016,10 @@ export default function App({ api: apiProp }) {
     if (settings) setFormatLayout(toolbarPrefs(settings.toolbars).format);
   }, [settings]);
   // Native application menu: send the menu built from the registry whenever it changes.
-  // (sent by <NativeMenuSync>, rendered only while a project is open)
+  // (sent by <NativeMenuSync>, on Home as well as in the editor).
   const menuLayoutRef = useRef(null);
   const menuActionsRef = useRef({});
+  const fileSwitchBusy = useRef(false);
   // Native application menu: commands come back by id.
   useEffect(() => {
     if (!api.onMenuCommand) return undefined;
@@ -3108,14 +3115,77 @@ export default function App({ api: apiProp }) {
     );
   }
 
+  const switchProjectFromFile = async (load, prepare) => {
+    if (fileSwitchBusy.current) return;
+    fileSwitchBusy.current = true;
+    try {
+      const prepared = prepare && await prepare();
+      if (prepare && !prepared) return;
+      if (dir) {
+        await flush();
+        if (pending.current.size || typed.current.size) throw new Error(tr('menu.fileSwitchPending'));
+      }
+      const result = await load(prepared);
+      if (result) {
+        await openResult(result);
+        setSettings(await api.getSettings());
+      }
+    } catch (error) {
+      report(error);
+    } finally {
+      fileSwitchBusy.current = false;
+    }
+  };
+  const convertScrivFromFile = () => switchProjectFromFile(() => api.importScriv());
+  const fileProjectCommands = fileProjectItems({
+    label: tr,
+    recent: orderRecent(settings.recent || [], settings.recentPinned || []),
+    currentDir: dir,
+    onOpen: () => switchProjectFromFile(() => api.openProject()),
+    onRecent: target => switchProjectFromFile(() => api.openProject(target)),
+    onNew: () => switchProjectFromFile(async title => {
+      const preset = settings.defaultTemplate || 'novel';
+      if (api.listAllTemplates && api.newFromTemplate) {
+        const templates = await api.listAllTemplates();
+        if (templates?.some(t => t.id === preset && t.user)) {
+          const result = await api.newFromTemplate(title, preset);
+          return result ? api.openProject(result.dir) : null;
+        }
+      }
+      return api.newProject(title, preset);
+    }, async () => (await uiPrompt(tr('menu.fileNewProject'), ''))?.trim()),
+  });
+  const openHomeProject = async result => {
+    if (!result) return;
+    await openResult(result);
+    setSettings(await api.getSettings());
+  };
+
   if (!project) {
+    commandsRef.current = {};
+    const homeImport = [
+      ...(api.importScriv ? [fileMenuAction('convertScrivProject', tr('menu.fileConvertScriv'), convertScrivFromFile)] : []),
+      ...(api.isWeb && api.importBundle ? [fileMenuAction('fileOpenBundle', tr('cmd.importBundle'), () => switchProjectFromFile(() => api.importBundle()))] : []),
+    ];
+    const homeMenu = [
+      { group: 'file', label: tr('group.file'), items: [...fileProjectCommands, ...(homeImport.length ? ['-', { label: tr('menu.import'), submenu: homeImport }] : [])] },
+      { group: 'app', label: tr('group.app'), items: [fileMenuAction('fileHomeSettings', tr('cmd.settings'), () => setDialog('settings'))] },
+      { group: 'help', label: tr('group.help'), items: [fileMenuAction('help', tr('cmd.help'), () => setHelp({ topic: null, tab: 'manual' })), fileMenuAction('fileHomeAbout', tr('cmd.about'), () => setAboutOpen(true))] },
+    ];
     return (
       <>
         <DialogA11y />
+        {api.setAppMenu ? <NativeMenuSync api={api} layout={homeMenu} actionsRef={menuActionsRef} /> : (
+          <header className="toolbar">
+            <nav className="menubar" aria-label={tr('ui.tb.menubar')}>
+              {homeMenu.map(m => <Menu key={m.group} label={m.label} items={m.items} caret={false} engine={focusEngine} surfaceId={m.group} />)}
+            </nav>
+          </header>
+        )}
         <Home
           api={api}
           settings={settings}
-          onOpen={(res) => openResult(res).catch(report)}
+          onOpen={(res) => openHomeProject(res).catch(report)}
           onError={report}
           onSettings={() => setDialog('settings')}
           onHelp={() => setHelp({ topic: null, tab: 'manual' })}
@@ -3646,6 +3716,25 @@ export default function App({ api: apiProp }) {
     ...(favorites.length ? [] : ['-', { label: tr('ui.app.niciun_favorit_bifeaza_favorit_in'), action: () => {}, disabled: true }]),
   ];
 
+  const openProjectStatistics = async (target = 'stats') => {
+    const currentDir = dir;
+    try {
+      const known = docsNow();
+      const roots = project.tree.filter(n => n.root !== 'trash');
+      const ids = flatten(roots).filter(n => n.type === 'text' && known[n.id] === undefined).map(n => n.id);
+      const loaded = {};
+      for (let i = 0; i < ids.length; i += 8) {
+        const batch = await Promise.all(ids.slice(i, i + 8).map(async id => [id, await api.readDoc(currentDir, id, 'docs')]));
+        if (dirNowRef.current !== currentDir) return;
+        for (const [id, html] of batch) loaded[id] = String(html ?? '');
+      }
+      if (dirNowRef.current !== currentDir) return;
+      if (Object.keys(loaded).length) setDocs(d => ({ ...loaded, ...d }));
+      setDialog(target);
+    } catch (e) {
+      if (dirNowRef.current === currentDir) report(e);
+    }
+  };
   const projectMenu = [
     // P9 2026-10-31 (owner X5): cross-menu duplicates removed from Proiect — find/advSearch live in Editare, import/backups/compile in Fișier, styles in Format.
     { label: tr('cmd.keywords'), action: () => setDialog('keywords') },
@@ -3654,7 +3743,6 @@ export default function App({ api: apiProp }) {
     '-',
     // D1 2026-10-27 — duplicate removed; door remains cmd.projectSettings via commandList.
     { label: tr('cmd.targets'), action: () => setFloats((f) => ({ ...f, targets: !f.targets })) },
-    { label: tr('cmd.stats'), action: () => setDialog('stats') },
     // Program "Setări…" removed from the Proiect menu (duplicate door; PROGRAM settings reorg 2026-10-27).
     // The program settings door is Unelte › Setări… (tools/settings); project and program never share a menu.
     // { label: tr('cmd.settings'), action: () => setDialog('settings') },
@@ -3672,6 +3760,7 @@ export default function App({ api: apiProp }) {
   editorHandleRef.current = editorHandle; // ADL T5: captura/restaurarea citesc handle-ul curent, nu cel de la mount
   const commandList = [
     ['file', 'save', tr('cmd.save'), () => saveCommand().then(() => dir && api.backupOnSave?.(dir)).catch(report)],
+    ['file', 'saveAs', tr('cmd.saveAs'), () => saveAs().catch(report), !api.saveProjectAs],
     ['file', 'compile', tr('cmd.compile'), () => flush().then(() => setDialog('compile'))],
     ['file', 'import', tr('cmd.import'), () => setDialog('import')],
     ['file', 'importFiles', tr('cmd.importFiles'), () => setDialog('importSplit'), !api.importFiles],
@@ -3684,7 +3773,7 @@ export default function App({ api: apiProp }) {
     ['document', 'transcribeMedia', tr('cmd.transcribeMedia'), () => dict.transcribe({ title: selected.title }, (id) => speechApi.dtedTranscribeMedia(dir, selected.media, id)), !speechApi.dtedTranscribeMedia || !selected || selected.type !== 'file' || !AUDIO_EXT.test(selected.media || '')],
     ['tools', 'dictate', tr('cmd.dictate'), () => (dict.dictation ? dict.stop() : dict.start()), !dict.available],
     ['file', 'exportFiles', tr('cmd.exportFiles'), () => flush().then(() => setDialog('export'))],
-    ['file', 'saveAs', tr('cmd.saveAs'), () => saveAs().catch(report), !api.saveProjectAs],
+    ...(api.importScriv ? [['file', 'convertScrivProject', tr('menu.fileConvertScriv'), convertScrivFromFile]] : []),
     ['file', 'print', tr('cmd.print'), printCurrent, !api.printDocument && !api.printDocuments],
     ['file', 'backups', tr('cmd.backups'), () => setDialog('backup'), !api.listBackups],
     ['file', 'backupNow', tr('cmd.backupNow'), () => flush().then(() => api.backupNow(dir)).then((f) => f && setToast(tr('ui.g4.backupFacut', { file: f }))).catch(report), !api.backupNow],
@@ -3735,7 +3824,8 @@ export default function App({ api: apiProp }) {
     ['project', 'newFolder', tr('cmd.newFolder'), () => addItem('folder')],
     ['project', 'projectSettings', tr('cmd.projectSettings'), () => setDialog('projectSettings')],
     ['project', 'targets', tr('cmd.targets'), () => setFloats((f) => ({ ...f, targets: !f.targets }))],
-    ['project', 'stats', tr('cmd.stats'), () => setDialog('stats')],
+    ['project', 'stats', tr('cmd.stats'), () => openProjectStatistics()],
+    ['project', 'wordFrequency', tr('ui.statisticsDialog.frecventa_cuvintelor'), () => openProjectStatistics('wordFrequency')],
     // P10 2026-10-31 (owner X6): textStats unified into Statistici… — the live selection window opens from the dialog.
     ['project', 'keywords', tr('cmd.keywords'), () => setDialog('keywords')],
     ['project', 'history', tr('cmd.history'), async () => {
@@ -4006,7 +4096,7 @@ export default function App({ api: apiProp }) {
     curZoom: () => curZoom(),
   });
   const menuLayout = buildMenuLayout(commands, {
-    extras: { document: documentMenu, nav: navigateMenu, project: projectMenu, edit: edMenus.edit, insert: edMenus.insert, format: edMenus.format, view: edMenus.view, window: edMenus.window },
+    extras: { file: fileProjectCommands, document: documentMenu, nav: navigateMenu, project: projectMenu, edit: edMenus.edit, insert: edMenus.insert, format: edMenus.format, view: edMenus.view, window: edMenus.window },
     after: { edit: [...edMenus.editAfter].filter(Boolean) },
     goto: { tree: project.tree, go: (id) => { go(id); setView('editor'); }, skip: (n) => n.root === 'trash' },
     append: edMenus.append,
@@ -5063,7 +5153,7 @@ export default function App({ api: apiProp }) {
       {editorCtx && <ContextMenu x={editorCtx.x} y={editorCtx.y} items={editorCtxItems()} onClose={() => setEditorCtx(null)} />}
       {showSpeech && <MiniPlayer api={api} dict={dict} getText={speechText} onClose={() => setShowSpeech(false)} />}
       {dialog === 'export' && <ExportDialog api={api} dir={dir} project={project} selectionIds={[...selectedIds]} onClose={() => setDialog(null)} onError={report} />}
-      {dialog === 'compile' && <CompileDialog api={api} dir={dir} project={project} selectionIds={[...selectedIds]} onProjectChange={saveProject} onClose={() => setDialog(null)} onError={report} focusEngine={focusEngine} />}
+      {dialog === 'compile' && <CompileDialog api={api} dir={dir} project={project} selectionIds={[...selectedIds]} onProjectChange={saveProject} onClose={() => setDialog(null)} onError={report} focusEngine={focusEngine} onOpenNode={(id) => { setDialog(null); void go(id).catch(report); }} />}
       {dialog === 'settings' && (
         <SettingsDialog
           onSaved={() => setToast(tr('ui.set.savedToast'))}
@@ -5271,7 +5361,7 @@ export default function App({ api: apiProp }) {
           onClose={() => { setDialog(null); setPsTab(''); }}
         />
       )}
-      {dialog === 'stats' && <StatisticsDialog project={project} docs={docs} selectionIds={[...selectedIds]} onClose={() => setDialog(null)} onLiveText={() => { setDialog(null); setFloats((f) => ({ ...f, ts: true })); }} />}
+      {(dialog === 'stats' || dialog === 'wordFrequency') && <StatisticsDialog initialTab={dialog === 'wordFrequency' ? 'words' : 'project'} project={project} docs={docs} selectionIds={[...selectedIds]} onClose={() => setDialog(null)} onLiveText={() => { setDialog(null); setFloats((f) => ({ ...f, ts: true })); }} />}
       {floats.targets && (
         <TargetsDialog
           project={project}

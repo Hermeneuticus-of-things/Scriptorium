@@ -3,6 +3,11 @@ import { uiRo, uiEn } from './i18n-ui.js';
 // Minimal i18n: t(key, vars), setLanguage/getLanguage, cmdLabel(id, fallback). Romanian is default.
 const ro = {
   // menu groups
+  'menu.fileNewProject': 'Proiect nou…', 'menu.fileOpenProject': 'Deschide din disc…',
+  'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Convertește proiect Scrivener…',
+  'menu.fileRecentCurrent': 'Proiectul este deja deschis.', 'menu.fileRecentMissing': 'Dosarul proiectului lipsește.',
+  'menu.fileRecentEmpty': 'Niciun proiect recent.',
+  'menu.fileSwitchPending': 'Mai sunt modificări nesalvate. Salvează înainte să schimbi proiectul.',
   'group.app': 'Program', 'group.file': 'Fișier', 'group.edit': 'Editare', 'group.view': 'Vizualizare', 'group.nav': 'Navigare',
   'group.project': 'Proiect', 'group.document': 'Documente', 'group.format': 'Format', 'group.tools': 'Unelte',
   'group.window': 'Fereastră', 'group.help': 'Ajutor',
@@ -264,6 +269,11 @@ const ro = {
 };
 
 const en = {
+  'menu.fileNewProject': 'New Project…', 'menu.fileOpenProject': 'Open from Disk…',
+  'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Convert Scrivener Project…',
+  'menu.fileRecentCurrent': 'The project is already open.', 'menu.fileRecentMissing': 'The project folder is missing.',
+  'menu.fileRecentEmpty': 'No recent projects.',
+  'menu.fileSwitchPending': 'There are unsaved changes. Save them before switching projects.',
   'group.app': 'Program', 'group.file': 'File', 'group.edit': 'Edit', 'group.view': 'View', 'group.nav': 'Navigate',
   'group.project': 'Project', 'group.document': 'Documents', 'group.format': 'Format', 'group.tools': 'Tools',
   'group.window': 'Window', 'group.help': 'Help',
