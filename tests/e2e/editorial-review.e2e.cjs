@@ -131,8 +131,10 @@ async function selectParagraph(page, editor, value) {
     const voice = tools.children.find(m => m.label === 'Voce');
     assert.equal(tools.children[0]?.label, 'Revizie', 'Review is buried in the Tools menu');
     assert.deepEqual(review?.children.map(x => x.id), ['readingChanges', 'passageAudit']);
-    assert(review.children[1].icon, 'Audit icon is missing from the native menu');
-    assert(voice?.children.some(x => x.id === 'speech' && x.icon && x.accelerator === 'F8'), 'Voice command lost icon or shortcut');
+    if (process.platform === 'win32') assert(review.children[1].icon, 'Audit icon is missing from the native Windows menu');
+    const speech = voice?.children.find(x => x.id === 'speech');
+    assert.equal(speech?.accelerator, 'F8', 'Voice command lost its shortcut');
+    if (process.platform === 'win32') assert(speech?.icon, 'Voice icon is missing from the native Windows menu');
     const compile = menus[0].children.find(x => x.id === 'compile');
     assert(compile && compile.children.length === 0, 'Compile is no longer directly under File');
     const toolbar = page.locator('header.toolbar');
