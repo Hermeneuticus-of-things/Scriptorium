@@ -36,7 +36,8 @@ jobs:
       - name: Unit tests
         run: |
           npm test
-          node --test tests/update-handlers.integration.cjs
+          node --test tests/update-handlers.integration.cjs mcp/correctionBatch.test.mjs
+          node tests/e2e/mcp-exact-passage.cjs
 
       # The real app on Windows: paths with drive letters and backslashes, file locks,
       # native dialogs stubbed, every main flow (create, edit, split, snapshots, compile, import, export, backup).
@@ -127,6 +128,10 @@ jobs:
               exit 0
             fi
           fi
+          EXPECTED_TAG="v$(node -p "require('./package.json').version")"
+          if [[ "$TAG" != "$EXPECTED_TAG" || ! -f "release/PneumaSofer-Setup-${TAG#v}.exe" ]]; then
+            echo "Version/tag/installer mismatch"; exit 1
+          fi
           # Checksums for the in-app updater and for anyone verifying a download by hand.
           (cd release && sha256sum *.exe > SHA256SUMS)
-          gh release create "$TAG" release/*.exe release/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Pneuma Sofer $TAG" --generate-notes
+          gh release create "$TAG" release/*.exe release/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --verify-tag --latest --title "Pneuma Sofer $TAG" --generate-notes

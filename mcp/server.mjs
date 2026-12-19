@@ -18,6 +18,7 @@ import { htmlToManuscript, lint, manuscriptToHtml, profileFor, reattach, summari
 import { styleCss, stylesOf } from '../src/lib/styles.js';
 import { projectNoteTabs } from '../src/lib/projectNotes.js';
 import { registerFullTools } from './fullTools.mjs';
+import { registerCorrectionBatchTools } from './correctionBatch.mjs';
 import { registerExactPassageTools } from './exactPassage.mjs';
 import { diffParagraphs } from '../src/lib/authorText.js';
 import { AGENT, logRow, readPeers as readPeersRaw, seenTimes } from '../src/lib/team.js';
@@ -841,6 +842,8 @@ tool(
 );
 
 tool('writing_history', 'Istoricul scrisului pe zile (cuvinte în manuscris și în tot proiectul).', { project }, (dir) => history.summarize(history.readHistory(dir)));
+
+registerCorrectionBatchTools({ tool, z, assertUnlocked, anonymized: () => anonymizeOn });
 
 registerFullTools({
   tool,
