@@ -74,7 +74,8 @@ export function restoreReviewReadingPosition(editor, checkpoint) {
   const host = scrollHost(view.dom);
   if (view.state.doc.eq(checkpoint.doc)) {
     try {
-      if (checkpoint.selection?.type === 'text') editor.commands.setTextSelection({ from: checkpoint.selection.anchor, to: checkpoint.selection.head });
+      view.dom.focus({ preventScroll: true });
+      if (checkpoint.selection?.type === 'text') editor.commands.setTextSelection({ from: Math.min(checkpoint.selection.anchor, checkpoint.selection.head), to: Math.max(checkpoint.selection.anchor, checkpoint.selection.head) });
     } catch { /* scroll remains independent */ }
     if (host) host.scrollTop = checkpoint.top;
     return true;

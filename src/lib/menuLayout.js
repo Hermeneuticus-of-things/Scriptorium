@@ -209,12 +209,13 @@ export function buildMenuLayout(commands, { item, label, extras = {}, after = {}
       const seenIds = new Set(extras[g].filter((x) => x !== '-' && x.id).map((x) => x.commandId || x.id));
       items = [...extras[g], '-', ...items.filter((x) => x === '-' || (x && !seen.has(x.label) && !seenIds.has(x.commandId || x.id)))];
     }
-    if (after[g]) items = [...items, '-', ...after[g]];
     if (g === 'nav' && goto) {
       const sub = gotoItems(goto.tree, goto);
       if (sub.length) items = [{ label: label('menu.goTo'), submenu: sub }, ...items];
     }
-    return { group: g, label: label(`group.${g}`), items: tidyMenuItems(tidy(orderWorkflow(g, items, commands, label))) };
+    items = orderWorkflow(g, items, commands, label);
+    if (after[g]) items = [...items, '-', ...after[g]];
+    return { group: g, label: label(`group.${g}`), items: tidyMenuItems(tidy(items)) };
   }).filter((m) => m.items.length);
 }
 

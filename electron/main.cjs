@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, ipcMain, dialog, safeStorage, shell, clipboard, net } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, safeStorage, shell, clipboard, net, nativeImage, nativeTheme } = require('electron');
 const { Worker } = require('worker_threads');
 const fs = require('fs');
 const path = require('path');
@@ -1142,6 +1142,35 @@ require('./speechHandlers.cjs')({ handle, getSettings: readSettings, net, safeSt
 // are shown but not registered: the renderer handles keys, so a shortcut never fires twice.
 // Menu items the window does itself (clipboard, window size); anything else goes to the renderer.
 const NATIVE_ROLES = new Set(['cut', 'copy', 'paste', 'pasteAndMatchStyle', 'minimize', 'togglefullscreen']);
+
+// Small monochrome native menu marks. Keep labels and accessible names unchanged.
+const menuGlyphs = {
+  fileOpenProject: ['            ',' xxxxx      ',' x   xx     ',' xxxxxxxxxx ',' x        x ',' x xxxxxxxx ',' x x     x  ',' x x    x   ',' xxxxxx x   ',' xxxxxxx    ','            ','            '],
+  save:            ['            ',' xxxxxxxxx  ',' x x   x x  ',' x x   x x  ',' x xxxxx x  ',' x       x  ',' x xxxxx x  ',' x x   x x  ',' x x   x x  ',' x xxxxx x  ',' xxxxxxxxx  ','            '],
+  compile:         ['            ',' xxxxxx     ',' x    xx    ',' x    xxx   ',' x xx   x   ',' x xxxxx x  ',' x      xx  ',' x xx   xx  ',' xxxxxxxx   ','     xxx    ','            ','            '],
+  exportFiles:     ['            ','     x      ','     xx     ',' xxxxxx x   ','      xx    ','     x      ',' x        x ',' x        x ',' x        x ',' xxxxxxxxxx ','            ','            '],
+};
+const menuIconCache = new Map();
+function projectMenuIcon(item) {
+  if (process.platform !== 'win32') return {};
+  const name = item.commandId || item.id;
+  const shape = menuGlyphs[name];
+  if (!shape) return {};
+  const dark = nativeTheme.shouldUseDarkColors;
+  const key = name + ':' + dark;
+  if (!menuIconCache.has(key)) {
+    const data = Buffer.alloc(16 * 16 * 4);
+    const color = dark ? 227 : 65;
+    shape.forEach((row, y) => [...row].forEach((value, x) => {
+      if (value !== 'x') return;
+      const at = ((y + 2) * 16 + x + 2) * 4;
+      data[at] = color; data[at + 1] = color; data[at + 2] = color; data[at + 3] = 255;
+    }));
+    menuIconCache.set(key, nativeImage.createFromBitmap(data, { width: 16, height: 16 }));
+  }
+  return { icon: menuIconCache.get(key) };
+}
+
 function buildAppMenu(win, spec) {
   const items = (list) =>
     list.map((it) =>
@@ -1156,6 +1185,7 @@ function buildAppMenu(win, spec) {
         : {
             id: typeof it.id === 'string' ? it.id : (it.id?.id || it.id?.commandId),
             label: it.label,
+            ...projectMenuIcon(it),
             ...(typeof it.checked === 'boolean' ? { type: 'checkbox', checked: it.checked } : {}),
             enabled: !it.disabled,
             accelerator: it.key ? it.key.replace('↑', 'Up').replace('↓', 'Down').replace('←', 'Left').replace('→', 'Right').replace('Ctrl', 'CmdOrCtrl') : undefined,

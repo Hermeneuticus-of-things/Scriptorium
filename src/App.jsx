@@ -3380,7 +3380,7 @@ export default function App({ api: apiProp }) {
       if (dirNowRef.current !== point.dir) return;
       const editor = editorRefs.current.get(point.id)?.editor;
       if (editor && !editor.isDestroyed && restoreReviewReadingPosition(editor, point.cursor)) return;
-      if (attempt < 12 && !editor) return setTimeout(() => restore(attempt + 1), 60);
+      if (attempt < 12) return setTimeout(() => restore(attempt + 1), 60);
       setToast(englishReview ? 'The reading position changed; the original document is open.' : 'Locul de lectură s-a schimbat; documentul inițial este deschis.');
     };
     setTimeout(restore, 20);

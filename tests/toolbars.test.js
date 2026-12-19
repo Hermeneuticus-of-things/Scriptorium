@@ -104,8 +104,8 @@ describe('menu layout: Find submenu, Go To binder tree, appended items, native r
   });
   it('Find commands in one submenu, Edit ends with the appended items; scripts grouped', () => {
     const edit = layout.find((m) => m.group === 'edit').items;
-    expect(edit[0].label).toBe('menu.find');
-    expect(edit[0].submenu.map((x) => x.id)).toEqual(['findDoc', 'findNext', 'findPrev', 'findProject']);
+    expect(edit[0].id).toBe('selectWord');
+    expect(edit.find(x => x.label === 'menu.find').submenu.map((x) => x.id)).toEqual(['findDoc', 'findNext', 'findPrev', 'findProject']);
     expect(edit[edit.length - 1].label).toBe('Transformări');
     expect(layout.find((m) => m.group === 'format').items[0].submenu.map((x) => x.id)).toEqual(['scriptOff', 'script_a']);
     expect(layout.find((m) => m.group === 'insert').items[0].label).toBe('Comentariu');
