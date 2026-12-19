@@ -38,25 +38,18 @@ function FloatingPanel({ title, className, onClose, children, width = 280, x = 1
 
 const POS = ['noun', 'verb', 'adj', 'adv', 'pron', 'prep', 'conj'];
 
-/**
- * View > Linguistic Focus: one part of speech stays clear (or is coloured), the rest fades.
- * "Dialogue" uses the editor's dialogue focus (view.focus = 'dialogue').
- */
-export function LinguisticFocusPanel({ view, setView, onDialogueList, onClose }) {
-  const dialogue = view.focus === 'dialogue';
-  const cur = dialogue ? 'dialogue' : view.posFocus || '';
-  const pick = (id) => {
-    if (id === 'dialogue') setView({ posFocus: '', focus: 'dialogue' });
-    else setView({ posFocus: id, ...(dialogue ? { focus: 'off' } : {}) });
-  };
+/** One place for contextual POS settings. Closing the controls leaves the chosen lens active. */
+export function LinguisticFocusPanel({ view, setView, onClose }) {
+  const cur = view.posFocus || '';
+  const pick = (id) => setView({ posFocus: id });
   const style = view.posStyle || 'fade';
-  // Dialogul de replici (dovada cine-spune-ce) se deschide DIN panoul de focus — o singură poartă în meniuri.
   return (
-    <FloatingPanel title={t('ui.mw.lf_title')} className="linguistic-focus-panel" onClose={() => { setView({ posFocus: '', ...(dialogue ? { focus: 'off' } : {}) }); onClose(); }}>
-      {['', ...POS, 'dialogue'].map((id) => (
+    <FloatingPanel title={t('ui.mw.lf_title')} className="linguistic-focus-panel" onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{t('ui.mw.lf_hint')}</p>
+      {['', ...POS].map((id) => (
         <label key={id || 'off'} style={{ display: 'flex', gap: 6 }}>
           <input type="radio" name="lf" value={id} checked={cur === id} onChange={() => pick(id)} />
-          {id === 'dialogue' ? t('ui.p11.lf_dialogue') : id === 'pron' || id === 'prep' ? t(`ui.p11.lf_${id}`) : id ? t(`ui.mw.lf_${id}`) : t('ui.mw.lf_off')}
+          {id === 'pron' || id === 'prep' ? t(`ui.p11.lf_${id}`) : id ? t(`ui.mw.lf_${id}`) : t('ui.mw.lf_off')}
         </label>
       ))}
       <label>
@@ -85,9 +78,6 @@ export function LinguisticFocusPanel({ view, setView, onDialogueList, onClose })
           <input type="range" min="0.05" max="0.8" step="0.05" value={view.fadeOpacity ?? 0.28} onChange={(e) => setView({ fadeOpacity: Number(e.target.value) })} aria-label={t('ui.mw.lf_fade')} style={{ width: '100%' }} />
         </label>
       )}
-    {dialogue && onDialogueList && (
-      <button type="button" className="lf-dialogue-list" onClick={onDialogueList}>{t('ui.mw.lf_dialogueList')}</button>
-    )}
     </FloatingPanel>
   );
 }

@@ -1,8 +1,8 @@
-// Reading lenses ("Lectură"): HOW the text under the eyes is read - focus, part of speech,
-// current paragraph/line, fade. One source for the FormatBar "Lectură" menu and View > Reading.
+// Reading lenses: contextual focus, current paragraph/line and fade.
+// Shared by FormatBar and View > Reading.
 // Page size, facing pages, zoom, ruler and invisibles are NOT lenses: they live only in
 // View > Page, View > Zoom, View (invisibles) and Format (ruler). Menu reorg B2/B3, 2026-10-31.
-import { POS_CLASSES } from './pos.js';
+// Part-of-speech controls are grouped in LinguisticFocusPanel, not duplicated here.
 
 // Toggle state travels as `checked`; menus draw the mark in their own column.
 const on = (b, label) => ({ label, checked: Boolean(b) });
@@ -12,8 +12,7 @@ export function readingLensItems({ t, view = {}, setView }) {
   const f = view.focus;
   return [
     ...['dialogue', 'paragraph', 'sentence'].map((m) => ({ ...on(f === m, t(`ui.formatBar.focus_${m}`)), action: () => setView({ focus: f === m ? 'off' : m }) })),
-    ...POS_CLASSES.map(([id]) => ({ ...on(view.posFocus === id, t('ui.formatBar.posFocus', { name: t(`ui.formatBar.pos.${id}`) })), action: () => setView({ posFocus: view.posFocus === id ? '' : id }) })),
-    { label: t('ui.formatBar.posLang', { lang: t(`ui.formatBar.posLang_${view.posLang || 'auto'}`) }), action: () => setView({ posLang: { auto: 'ro', ro: 'en', en: 'auto' }[view.posLang || 'auto'] }) },
+    '-',
     { ...on(view.currentParagraph, t('ui.formatBar.curPara')), action: () => setView({ currentParagraph: !view.currentParagraph }) },
     { ...on(view.currentLine, t('ui.formatBar.curLine')), action: () => setView({ currentLine: !view.currentLine }) },
     '-',

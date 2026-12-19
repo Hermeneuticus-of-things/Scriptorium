@@ -6,7 +6,7 @@ import { readingLensItems } from '../src/lib/readingLenses.js';
 describe('menu dedupe Soft UI', () => {
   it('menu.reading SUBMENUS no longer lists posNouns/posVerbs/posOff', () => {
     const reading = SUBMENUS.view.find((d) => d[0] === 'menu.reading');
-    expect(reading[1]).toEqual(['linguisticFocus']); // o singură poartă: dialogul de replici e din panoul LF
+    expect(reading[1]).toEqual(['linguisticFocus', 'dialogueFocus']);
     expect(reading[1]).not.toContain('posNouns');
   });
 
@@ -17,19 +17,10 @@ describe('menu dedupe Soft UI', () => {
     }
   });
 
-  it('reading submenu labels: Focus lingvistic substantive/verbe appear once from lenses', () => {
-    const t = (k, vars) => {
-      if (k === 'ui.formatBar.posFocus') return `Focus lingvistic: ${vars.name}`;
-      if (k === 'ui.formatBar.pos.noun') return 'substantive';
-      if (k === 'ui.formatBar.pos.verb') return 'verbe';
-      return k;
-    };
-    const lenses = readingLensItems({ t, view: {}, setView: () => {} });
-    const labels = lenses.map((x) => x.label).filter(Boolean);
-    const nouns = labels.filter((l) => /substantive/i.test(l));
-    const verbs = labels.filter((l) => /verbe|verbs/i.test(l));
-    expect(nouns.length).toBe(1);
-    expect(verbs.length).toBe(1);
+  it('does not duplicate POS or language controls in shared reading lenses', () => {
+    const lenses = readingLensItems({ t: key => key, view: {}, setView: () => {} });
+    expect(lenses.filter(x => x !== '-').map(x => x.label)).not.toContain('ui.formatBar.posFocus');
+    expect(lenses.filter(x => x !== '-').map(x => x.label)).not.toContain('ui.formatBar.posLang');
   });
 
   it('appendSelection only in edit; split only in document', () => {

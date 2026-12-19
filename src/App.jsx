@@ -5485,7 +5485,7 @@ export default function App({ api: apiProp }) {
           onClose={() => setFloats((f) => ({ ...f, ts: false }))}
         />
       )}
-      {floats.lf && <LinguisticFocusPanel view={editorView} setView={(patch) => setEditorView({ ...editorView, ...patch })} onDialogueList={() => setDialog('dialoguefocus')} onClose={() => setFloats((f) => ({ ...f, lf: false }))} />}
+      {floats.lf && <LinguisticFocusPanel view={editorView} setView={(patch) => setEditorView({ ...editorView, ...patch })} onClose={() => setFloats((f) => ({ ...f, lf: false }))} />}
       {floats.kh && project && (
         <KeywordsHud
           project={project}
