@@ -5,7 +5,8 @@ import { moveItem } from '../lib/projectSettings.js';
 // The presets live in lib/compileFormats.cjs (used by the main process). The
 // renderer has no Node and no eval, so it reads the JSON block from the source.
 import formatsSource from '../../lib/compileFormats.cjs?raw';
-import { t as tr, builtinName } from '../lib/i18n.js';
+import ExportPicker, { exportRows } from './ExportPicker.jsx';
+import { t as tr, builtinName, uiLocale } from '../lib/i18n.js';
 import { noneLabel, noneStatus } from '../lib/projectSettings.js';
 import { collectionNodes, listKeywords } from '../lib/collections.js';
 import { exportFormatFile, formatFileName, importFormatFile, FORMAT_FILE_EXT } from '../lib/compileFormatFile.js';
@@ -154,6 +155,15 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 
   const [output, setOutput] = useState(pc.output || 'docx');
   const [scope, setScope] = useState(pc.scope || 'draft');
+  const labelFor = (ro, en) => uiLocale().startsWith('en') ? en : ro;
+  const [picked, setPicked] = useState([]);
+  const [custom, setCustom] = useState(false);
+  const [mode, setMode] = useState('body');
+  const rows = useMemo(()=>exportRows(project.tree),[project.tree]);
+  const invalid = custom ? !picked.length : (scope==='selection' && !selectionIds.length);
+  const [bookNotes, setBookNotes] = useState(pc.bookNotes !== false);
+  const [layoutView, setLayoutView] = useState(false);
+  const [previewKey, setPreviewKey] = useState(null);
   const [rootId, setRootId] = useState(pc.rootId || '');
   const [frontMatterId, setFront] = useState(pc.frontMatterId || '');
   const [backMatterId, setBack] = useState(pc.backMatterId || '');
@@ -202,7 +212,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   }, [assigning, focusEngine]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
-  const [preview, setPreview] = useState(null);
+  const [previewHtml, setPreview] = useState(null);
   const previewBox = useRef(null);
   // Previzualizarea nu mai lățește dialogul: panou propriu, scroll propriu, zoom cu «potrivire».
   const [previewZoom, setPreviewZoom] = useState(0);
@@ -346,8 +356,8 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
     formatId,
     formats,
     output,
-    scope,
-    rootId,
+    scope, bookNotes,
+    rootId: scope === 'folder' ? rootId : '',
     frontMatterId,
     backMatterId,
     titlePage,
@@ -383,6 +393,8 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   const buildOptions = async (next) => {
     const styles = stylesOf(next);
     const opts = {
+      output: output === 'print' ? 'pdf' : output,
+      bookNotes, rootId: null, ids: null, collectionId: '', collectionIds: null,
       format: clone(format),
       formatId,
       frontMatterId: frontMatterId || null,
@@ -402,6 +414,13 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
       styleCss: styleCss(styles, 'body'),
       projectDir: dir, // <$img:Name> placeholders read images from the project's media
     };
+    if (custom) {
+      if (!picked.length) throw Error(labelFor('Bifează cel puțin un document.', 'Select a document.'));
+      return { ...opts, ids:picked, includeChildren:false, selectionContent:mode,
+        bookNotes:mode==='body', labels:[], statuses:[], keywords:[], filterInvert:false,
+        frontMatterId:null, backMatterId:null, frontMatterByOutput:{}, backMatterByOutput:{},
+        titlePage:false, toc:false, coverId:'', coverImage:null };
+    }
     if (frontRoman !== null) opts.frontRoman = frontRoman;
     const col = collections.find((c) => c.id === collectionId);
     if (col && col.type === 'search') {
@@ -431,14 +450,17 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
     setBusy(true);
     setDone('');
     try {
-      const next = persist();
+      const next = { ...project, compile:settings(), replacements:projReps };
       if (output === 'print') {
         if (!api.printPreview) throw new Error(tr('ui.compileDialog.previzualizarea_tiparirii_nu_este_disponibila'));
         await api.printPreview(dir, next, { ...(await buildOptions(next)), compiled: true });
         return;
       }
       const file = await api.exportCompiled(dir, next, output, await buildOptions(next));
-      if (file) setDone(file);
+      if (file) {
+        if (!custom) persist();
+        setDone(file);
+      }
     } catch (e) {
       onError(e);
     } finally {
@@ -447,9 +469,12 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   };
 
   // Bind the proof to the options visible when it was requested. Show no stale rows after edits.
-  const proofKey = JSON.stringify([project, selectionIds, settings(), format, projReps]);
+  const proofKey = JSON.stringify([project, selectionIds, settings(), format, projReps, custom, picked, mode]);
+  useEffect(()=>{setDone('');}, [output, picked, mode, scope, frontByOut, backByOut, bookNotes]);
+  const preview = previewKey === proofKey ? previewHtml : null;
   const [proofResult, setProofResult] = useState(null);
   const showProof = async () => {
+    setPreview(null);
     setBusy(true);
     try {
       const current = { ...project, compile: settings(), replacements: projReps };
@@ -464,11 +489,15 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   const proof = proofResult?.key === proofKey ? proofResult.data : null;
 
   const showPreview = async () => {
+    setProofResult(null);
+    setPreview(null);
+    setPreviewKey(proofKey);
     setBusy(true);
     try {
-      const opts = await buildOptions(project);
+      const current = { ...project, compile: settings(), replacements: projReps };
+      const opts = await buildOptions(current);
       if (api.previewCompiled) {
-        setPreview(await api.previewCompiled(dir, { ...project, replacements: projReps }, opts));
+        setPreview(await api.previewCompiled(dir, current, opts));
       } else {
         // Simple fallback when the main process has no preview handler.
         const parts = [];
@@ -501,6 +530,29 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 
   if (!format) return null;
   const outKey = output === 'print' ? 'pdf' : output;
+  const effectiveFolder = (map, base) => {
+    const id = map[outKey] || base;
+    if (!id || id === '-') return null;
+    let folder;
+    walk(project.tree, n => { if (n.id === id) folder = n; });
+    return folder;
+  };
+  const front = effectiveFolder(frontByOut, frontMatterId);
+  const back = effectiveFolder(backByOut, backMatterId);
+  const extras = [front, back].filter(Boolean);
+  const manuscriptOnly = () => {
+    setCustom(false);
+    setScope('draft');
+    setFrontByOut(m => ({...m, [outKey]: '-'}));
+    setBackByOut(m => ({...m, [outKey]: '-'}));
+    setTitlePage(false);
+    setToc(false);
+    setCoverId('');
+    setBookNotes(false);
+    setLabels([]); setStatuses([]); setKeywords([]); setFilterInvert(false); setCollectionId('');
+    setLayoutView(false); setTab('continut');
+    setPreview(null); setProofResult(null);
+  };
   const outputLabel = (OUTPUTS().find(([id]) => id === outKey) || [])[1] || outKey;
   const tocBase = { title: 'Cuprins', depth: 2, leaders: true, pageNumbers: true, ...(format.tocSettings || {}), ...tocSettings };
   const tocCfg = { ...tocBase, depth: Math.max(1, Math.min(3, Number(tocBase.depth) || 2)) };
@@ -567,6 +619,10 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   );
 
   // --- binder items for the Contents tab --------------------------------------------
+  function flattenMatter(nodes, blocked=false) {
+    return (nodes || []).filter(n=>n.type!=='file' && n.root!=='trash' && n.id!==project.templateFolder)
+      .flatMap(node=>[{node,blocked}, ...flattenMatter(node.children,blocked || node.includeInCompile===false)]);
+  }
   const contentRoots = () => {
     if (scope === 'folder' && rootId) {
       let found = null;
@@ -649,20 +705,41 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className={`modal wide compile-dialog${preview !== null ? ' with-preview' : ''}`} role="dialog" aria-label={tr('ui.compileDialog.compileaza')} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal wide compile-dialog long-text-window`} data-view={preview !== null ? 'preview' : proof ? 'proof' : layoutView ? 'layouts' : custom ? 'picker' : 'contents'} role="dialog" aria-label={tr('ui.compileDialog.compileaza')} onClick={(e) => e.stopPropagation()}>
         <style>{CSS}</style>
-        <h2>{tr('ui.compileDialog.compileaza')}</h2>
+        <h2>{labelFor('Compilează cartea într-un singur fișier', 'Compile book to one file')}</h2>
         <div className="cd-top">
           <label className="cd-compile-for">
             <span>{tr('ui.compileDialog.compileaza_pentru')}</span>
-            <select value={output} onChange={(e) => setOutput(e.target.value)}>
+            <select value={output} disabled={busy} onChange={(e) => { setOutput(e.target.value); setPreview(null); setProofResult(null); }}>
               {OUTPUTS().map(([id, label]) => (
                 <option key={id} value={id}>{label}</option>
               ))}
             </select>
           </label>
+          <button type="button" className="cd-choose" aria-pressed={custom && !layoutView && !proof && preview===null} disabled={busy} onClick={()=>{
+            setCustom(true); setLayoutView(false); setPreview(null); setProofResult(null);
+          }}>{labelFor('Aleg dosare și documente','Choose folders and documents')}</button>
+          <button type="button" className="cd-only" disabled={busy} onClick={manuscriptOnly}>{labelFor('Doar manuscrisul', 'Manuscript only')}</button>
+          <button type="button" onClick={()=>{setCustom(false);setLayoutView(false);setProofResult(null);setPreview(null);}} aria-pressed={!custom && !layoutView && !proof && preview === null}>{labelFor('Conținut și opțiuni','Contents and options')}</button>
+          <button type="button" onClick={()=>{setLayoutView(true);setProofResult(null);setPreview(null);}} aria-pressed={layoutView && !proof && preview === null}>{labelFor('Aspect','Layout')} · {builtinName('format',format)}</button>
+        </div>
+        <div className="cd-summary" role="status">
+          {custom ? <><strong>{outputLabel} · {picked.length} {picked.length===1 ? labelFor('element bifat','selected item') : labelFor('elemente bifate','selected items')}</strong>
+            <span>{({body:labelFor('Text și note de subsol','Text with footnotes'),text:labelFor('Text fără note de subsol','Text without footnotes'),footnotes:labelFor('Doar note de subsol și de final','Footnotes and endnotes only'),inspector:labelFor('Doar note din Inspector','Inspector notes only')})[mode]}</span>
+            <span>{invalid ? labelFor('Bifează cel puțin un document.','Select a document.') : labelFor('Fără pagini adăugate automat','No automatic extra pages')}</span></> : <>
+          <strong>{outputLabel} · {scope === 'draft' ? labelFor('Manuscris · documentele bifate','Manuscript · checked documents') : scope === 'folder' ? draftFolders.find(f=>f.id===rootId)?.title : labelFor('Selecție','Selection') + ' ('+selectionIds.length+')'}</strong>
+          {(labels.length || statuses.length || keywords.length || collectionId) ? <b>{labelFor('Filtre active','Filters active')}</b> : null}
+          <span>{labelFor('Început','Front')} · {front?.title || tr('ui.app.fara')}</span>
+          <span>{labelFor('Final','Back')} · {back?.title || tr('ui.app.fara')}</span>
+          <span>{bookNotes ? labelFor('Cu note de subsol sau de final','With footnotes or endnotes') : labelFor('Fără note de subsol sau de final','Without footnotes or endnotes')}</span>
+          {(titlePage ?? format.titlePage) && <span>{labelFor('Pagină de titlu','Title page')}</span>}
+          {(toc ?? format.toc) && <span>{labelFor('Cuprins generat','Generated contents')}</span>}
+          {coverId && ['epub','docx','pdf'].includes(output) && <span>{labelFor('Copertă','Cover')}</span>}
+          </>}
         </div>
         <div className="cd-body">
+          <ExportPicker rows={rows} picked={picked} setPicked={setPicked} mode={mode} setMode={setMode} selection={selectionIds} l={labelFor}/>
           <aside className="cd-formats">
             <h3>{tr('ui.compileDialog.formate')}</h3>
             <ul>
@@ -832,6 +909,16 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                       <input type="radio" checked={scope === 'selection'} disabled={!selectionIds.length} onChange={() => setScope('selection')} /> {tr('ui.compileDialog.selectia_n', { n: selectionIds.length })}
                     </label>
                   </fieldset>
+                  <label className="check"><input type="checkbox" checked={bookNotes} onChange={e=>setBookNotes(e.target.checked)} />{labelFor('Include notele de subsol și de final din text','Include footnotes and endnotes in the text')}</label>
+                  <p className="small">{labelFor('Notele de lucru din Inspector rămân în proiect. „Doar manuscrisul” păstrează imaginile din text și documentele bifate.','Inspector notes stay in the project. Manuscript only keeps inline images and checked documents.')}</p>
+                  {extras.map((folder,index) => <fieldset key={index}>
+                    <legend>{folder.title}</legend>
+                    {flattenMatter(folder.children).map(({node,blocked})=><label key={node.id} className="check">
+                      <input type="checkbox" disabled={blocked} checked={!blocked && node.includeInCompile!==false} onChange={e=>setNodeField(node.id,{includeInCompile:e.target.checked})}/>{node.title}
+                    </label>)}
+                  </fieldset>)}
+                  <details className="cd-document-list">
+                  <summary>{labelFor('Documente și secțiuni','Documents and sections')} · {contentItems.length} {labelFor('afișate după filtrare','shown by filter')}</summary>
                   <p className="muted small">{tr('ui.compileDialog.p1.continut_coloane')}</p>
                   <div className="cd-content-filter">
                     <span className="muted small">{tr('ui.compileDialog.p29.arata')}</span>
@@ -901,12 +988,13 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                       ))}
                     </tbody>
                   </table>
+                  </details>
                 </div>
               )}
 
               {tab === 'optiuni' && (
                 <div>
-                  <div className="row">
+                  <details><summary>{labelFor('Valori implicite pentru toate formatele','Defaults for all formats')}</summary><div className="row">
                     <label>
                       {tr('ui.compileDialog.materie_de_inceput_front_matter')}
                       <select value={frontMatterId} onChange={(e) => setFront(e.target.value)}>
@@ -925,8 +1013,8 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                         ))}
                       </select>
                     </label>
-                  </div>
-                  {output !== 'print' && (
+                  </div></details>
+                  {(
                     <div className="row cd-per-output">
                       {[
                         [tr('ui.compileDialog.materie_de_inceput_front_matter'), frontByOut, setFrontByOut],
@@ -943,7 +1031,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                               setMap(next);
                             }}
                           >
-                            <option value="">{tr('ui.compileDialog.p1.ca_mai_sus')}</option>
+                            <option value="">{labelFor('Implicit','Default')} · {folders.find(f=>f.id===(map===frontByOut?frontMatterId:backMatterId))?.title || tr('ui.app.fara')}</option>
                             <option value="-">{tr('ui.compileDialog.p1.niciuna')}</option>
                             {folders.map((f) => (
                               <option key={f.id} value={f.id}>{f.title}</option>
@@ -1195,7 +1283,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                   {preview !== null && (
             <div className="cd-preview" ref={previewBox} aria-label={tr('ui.common.previzualizare')}>
               <div className="row cd-preview-head">
-                <strong>{tr('ui.common.previzualizare')}</strong>
+                <strong>{labelFor('Previzualizare conținut · paginarea poate diferi','Content preview · pagination may vary')}</strong>
                 <label className="small">
                   {tr('ui.compileDialog.zoom_previzualizare')}
                   <select value={previewZoom} onChange={(e) => setPreviewZoom(Number(e.target.value))} aria-label={tr('ui.compileDialog.zoom_previzualizare')}>
@@ -1212,7 +1300,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                 {/* «Potrivire»: pagina compilată se scalată la lățimea panoului, nu lățește dialogul. */}
                 <iframe
                   title={tr('ui.common.previzualizare')} sandbox="" srcDoc={preview}
-                  style={previewZoom ? { width: `${10000 / previewZoom}vw`, maxWidth: 'none', transform: `scale(${previewZoom / 100})`, transformOrigin: '0 0' } : { width: '100%' }}
+                  style={previewZoom ? { width: `${10000 / previewZoom}%`, maxWidth: 'none', transform: `scale(${previewZoom / 100})`, transformOrigin: '0 0' } : { width: '100%' }}
                   onLoad={fitPreview}
                 />
               </div>
@@ -1223,13 +1311,13 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 
 
         {proof && <CompileTitleProof proof={proof} onClose={() => setProofResult(null)} onOpenNode={onOpenNode} />}
-        {done && <p className="ok">Salvat: {done}</p>}
+        {done && <p className="ok" role="status">{labelFor('Fișier exportat','File exported')} · {done}</p>}
         <div className="actions cd-actions">
           <button type="button" onClick={onClose}>{tr('btn.close')}</button>
-          <button type="button" onClick={persist}>{tr('ui.compileDialog.salveaza_setarile')}</button>
-          <button type="button" disabled={busy} onClick={showPreview}>{tr('ui.common.previzualizare')}</button>
-          {api.compileTitleProof && <button type="button" disabled={busy} onClick={showProof}>{tr('ui.compileProof.open')}</button>}
-          <button type="button" className="primary" disabled={busy} onClick={run}>{busy ? tr('ui.compileDialog.se_compileaza') : tr('ui.compileDialog.compileaza')}</button>
+          {!custom && <button type="button" onClick={persist}>{labelFor('Salvează setările în proiect','Save settings to project')}</button>}
+          <button type="button" disabled={busy || invalid} onClick={showPreview}>{tr('ui.common.previzualizare')}</button>
+          {api.compileTitleProof && <button type="button" disabled={busy || invalid} onClick={showProof}>{tr('ui.compileProof.open')}</button>}
+          <button type="button" className="primary" disabled={busy || invalid} onClick={run}>{busy ? tr('ui.compileDialog.se_compileaza') : output==='print' ? outputLabel : labelFor('Compilează în ', 'Compile to ') + outputLabel + '…'}</button>
         </div>
 
         {assigning &&
@@ -1621,6 +1709,51 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 }
 
 const CSS = `
+.modal.compile-dialog.wide {
+  display:flex; flex-direction:column; box-sizing:border-box; overflow:hidden;
+  width:min(var(--compile-content-width,1100px),calc(100vw - var(--window-gutter,32px))); height:min(860px,92vh); max-height:96vh; gap:.55rem;
+  container-type:inline-size;
+}
+.modal.compile-dialog.wide > :is(h2,.cd-top,.cd-summary,.cd-actions,.ok){flex:none;margin:0}
+.modal.compile-dialog.wide .cd-top{max-height:20vh;overflow:auto}
+.modal.compile-dialog.wide .cd-top,.modal.compile-dialog.wide .cd-actions{flex-wrap:wrap;gap:.45rem}
+.modal.compile-dialog.wide > .text-grow{position:absolute;top:8px;right:55px;width:34px}
+.modal.compile-dialog.wide h2{padding-right:100px}
+.modal.compile-dialog.wide .cd-top button[aria-pressed=true]{border-color:var(--accent);font-weight:bold}
+.modal.compile-dialog.wide .cd-top button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.modal.compile-dialog.wide .cd-summary{display:flex;flex-wrap:wrap;gap:.25rem 1rem;overflow-wrap:anywhere;overflow:auto;max-height:14vh;background:var(--panel);padding:.55rem;border:1px solid var(--line);font-size:.94em}
+.modal.compile-dialog.wide .cd-body{display:flex;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+.modal.compile-dialog.wide .cd-body > :is(.cd-formats,.cd-layouts,.cd-main){min-width:0;min-height:0;flex:1;overflow:auto}
+.modal.compile-dialog.wide:not([data-view=layouts]) .cd-body > :is(.cd-formats,.cd-layouts){display:none}
+.modal.compile-dialog.wide:not([data-view=picker]) .export-picker{display:none}
+.cd-document-list > summary,.cd-main details > summary{cursor:pointer;padding:.6rem;font-weight:600;background:var(--panel);border:1px solid var(--line);margin:.5rem 0}
+.export-picker{display:flex;flex-direction:column;flex:1;min-width:0;gap:.45rem;overflow:auto}
+.export-picker p{margin:.25rem 0}
+.picker-list{flex:1;min-height:110px;overflow:auto;border:1px solid var(--line);padding:.5rem}
+.picker-item,.picker-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem}
+.picker-tools input[type=search]{flex:1;min-width:12em}
+.picker-item{justify-content:space-between;padding:.35rem;border-bottom:1px solid var(--line)}
+.modal.compile-dialog.wide .picker-tools label:has(input[type=checkbox]),.modal.compile-dialog.wide .picker-item label{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:.45rem;margin:0;}
+.modal.compile-dialog.wide .picker-item label{display:flex;align-items:center;gap:.45rem;overflow-wrap:anywhere;flex:1;cursor:pointer}
+.modal.compile-dialog.wide:is([data-view=picker],[data-view=layouts],[data-view=preview]) .cd-body > .cd-main,
+.modal.compile-dialog.wide[data-view=proof] > .cd-body{display:none}
+.modal.compile-dialog.wide .cd-main > .cd-panel,.modal.compile-dialog.wide > .cd-title-proof{flex:1;min-height:0;max-height:none!important;overflow:auto}
+.modal.compile-dialog.wide .cd-title-proof table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
+.modal.compile-dialog.wide .cd-main .row,.modal.compile-dialog.wide .cd-content-filter{flex-wrap:wrap}
+.modal.compile-dialog.wide .cd-main :is(label,fieldset,select,input,textarea,.row){min-width:0;max-width:100%;box-sizing:border-box}
+.modal.compile-dialog.wide .cd-main label{overflow-wrap:anywhere}
+.modal.compile-dialog.wide .cd-per-output label{flex:1 1 17rem}
+.modal.compile-dialog.wide .cd-body .cd-preview{position:static;height:auto;flex:1;min-width:0}
+.modal.compile-dialog.wide .cd-preview-head{flex-wrap:wrap}
+.modal.compile-dialog.wide .cd-preview iframe{min-height:0;display:block}
+.modal.compile-dialog.wide > .cd-actions{position:static;margin:0;padding:.6rem 0 0;display:flex;justify-content:flex-end}
+.modal.compile-dialog.wide > .ok{overflow-wrap:anywhere;max-height:8vh;overflow:auto}
+@container(max-width:650px){
+ .modal.compile-dialog.wide[data-view=layouts] .cd-body{flex-direction:column}
+ .modal.compile-dialog.wide .cd-title-proof table{min-width:670px}
+ .modal.compile-dialog.wide .cd-main .cd-tabs button{min-width:auto}
+}
+
 .compile-dialog .cd-contents td,.compile-dialog .cd-contents th{padding:.15em .4em;text-align:left}
 .compile-dialog .cd-contents select{font-size:.9em}
 .compile-dialog .cd-contents tr.cd-excluded td:nth-child(2){opacity:.55;text-decoration:line-through}
@@ -1654,13 +1787,6 @@ const CSS = `
 .compile-dialog .cd-preview iframe{width:100%;height:100%;min-height:320px;border:0;background:#fff}
 .compile-dialog .cd-actions{position:sticky;bottom:calc(-20px);margin:0 -24px -20px;padding:10px 24px;background:var(--paper,#fff);border-top:1px solid var(--line,#ddd);border-radius:0 0 var(--radius-lg,8px) var(--radius-lg,8px);z-index:2}
 /* Cu preview deschis: formularul și previzualizarea unul lângă altul pe ecrane late; panoul de preview nu lățește dialogul. */
-@media (min-width:1100px){
-  .compile-dialog.with-preview{width:min(1500px,97vw)}
-  .compile-dialog.with-preview .cd-body{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
-  .compile-dialog.with-preview .cd-preview{position:sticky;top:0;height:min(78vh,900px)}
-}
-@media (max-width:1099px){
-  .compile-dialog.with-preview .cd-preview{height:55vh}
-}
+
 .compile-dialog .small{font-size:.85em}
 `;

@@ -311,8 +311,13 @@ function claimDir(sender, dir) {
 // Frees the window's project (closed, crashed, reloaded, back to start screen).
 const editorReads = require('../lib/editorReads.cjs').editorReads();
 const liveSessions = new Map();
+const snapshotScans = new Map();
+const calibrationJobs = new Map();
 function releaseWindow(wcId) {
   editorReads.cancel(wcId);
+  snapshotScans.delete(wcId);
+  calibrationJobs.get(wcId)?.abort();
+  calibrationJobs.delete(wcId);
   liveSessions.get(wcId)?.then(s => s.stop()).catch(() => {});
   liveSessions.delete(wcId);
   const dir = claims.release(wcId);
@@ -624,13 +629,34 @@ function isAppUrl(url) {
   return u.startsWith('file:') && decodeURIComponent(u).replace(/\\/g, '/').includes('/dist/index.html');
 }
 
+// Record slow synchronous IPC only. Never log arguments, project paths or content.
+const slowCalls = [];
+let writingTiming = false;
+async function recordStall(channel, ms) {
+  slowCalls.push({ at: new Date().toISOString(), channel, ms });
+  if (slowCalls.length > 50) slowCalls.shift();
+  if (writingTiming) return;
+  writingTiming = true;
+  try {
+    await fs.promises.writeFile(path.join(app.getPath('userData'), 'slow-ipc.json'), JSON.stringify(slowCalls));
+  } catch { /* diagnostics must not interrupt editing */ }
+  finally { writingTiming = false; }
+}
+
 function handle(channel, fn) {
   ipcMain.handle(channel, async (event, ...args) => {
     // Only the app's own page may call the main process (never a page a link navigated to).
     const from = event.senderFrame && event.senderFrame.url;
     if (from && !isAppUrl(from)) return { ok: false, error: 'Cerere refuzată: pagina nu aparține programului.' };
     try {
-      return { ok: true, value: await fn(event, ...args) };
+      const start = performance.now();
+      let result;
+      try { result = fn(event, ...args); }
+      finally {
+        const ms = Math.round(performance.now() - start);
+        if (ms >= 250) void recordStall(channel, ms);
+      }
+      return { ok: true, value: await result };
     } catch (err) {
       if (process.env.PNEUMA_PERF_DIAG) console.error('[perf-diag]', channel, err.stack || err);
       return { ok: false, error: channel.startsWith('ai:') || channel === 'rag:ask' || channel === 'rag:chat' ? ai.friendlyError(err, readSettings().language) : err.message || String(err) };
@@ -793,7 +819,15 @@ handle('audit:adaptive', (e, dir, op, options) => {
   assertOwner(e.sender, dir);
   if (claims.dirOf(e.sender.id) !== path.resolve(dir)) throw Error('Inactive project');
   if (op === 'saveProfile') return require('../lib/auditPreferences.cjs').save(dir, options);
-  return require('../lib/adaptiveAudit.cjs').audit(dir, op, options);
+  const { audit } = require('../lib/adaptiveAudit.cjs');
+  if (op !== 'resolve') return audit(dir, op, options);
+  const id = e.sender.id;
+  const job = new AbortController();
+  calibrationJobs.get(id)?.abort();
+  calibrationJobs.set(id, job);
+  return audit(dir, op, options, job.signal).finally(() => {
+    if (calibrationJobs.get(id) === job) calibrationJobs.delete(id);
+  });
 });
 handle('project:reload', (e, dir) => {
   assertOpened(dir);
@@ -1339,6 +1373,20 @@ handle('styles:readFromProject', async (e) => {
   return Array.isArray(project.styles) ? project.styles : [];
 });
 
+handle('media:saveImage', async (e,dir,file) => {
+  assertOpened(dir);
+  assertOwner(e.sender,dir);
+  const {data,mime}=store.readMedia(dir,file);
+  if(!mime.startsWith('image/')) throw Error('Imagine invalidă.');
+  const ext=path.extname(file).slice(1);
+  const res=await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender),{
+    title:readSettings().language==='en'?'Save image as':'Salvează imaginea ca',
+    defaultPath:file,filters:[{name:mime,extensions:[ext]}]
+  });
+  if(res.canceled || !res.filePath) return null;
+  await fs.promises.writeFile(res.filePath,data);
+  return res.filePath;
+});
 handle('media:read', (_e, dir, file) => {
   assertOpened(dir);
   const { data, mime } = store.readMedia(dir, file);
@@ -1475,7 +1523,19 @@ handle('import:scriv', async (e) => {
   // its .scrivx). importScriv takes either the file or the folder.
   const src = await dialog.showOpenDialog(win, { title: 'Alege proiectul .scriv (fișierul .scrivx din el)', properties: ['openFile'], filters: [{ name: 'Proiect .scriv', extensions: ['scrivx'] }] });
   if (src.canceled) return null;
-  const dest = await dialog.showOpenDialog(win, { title: 'Unde salvez proiectul Pneuma Sofer?', properties: ['openDirectory', 'createDirectory'] });
+  const { dir: source } = require('../lib/scrivImport.cjs').scrivProject(src.filePaths[0]);
+  const en = readSettings().language === 'en';
+  if (!['Data','Docs'].some(name=>fs.statSync(path.join(source,'Files',name),{throwIfNoEntry:false})?.isDirectory())) {
+    const { response } = await dialog.showMessageBox(win, {
+      type:'warning', defaultId:0, cancelId:0,
+      buttons: en ? ['Cancel','Import structure only'] : ['Anulează','Importă doar structura'],
+      message: en ? 'The project text folder is missing.' : 'Lipsește dosarul cu textele proiectului.',
+      detail: en ? 'Keep the .scrivx file beside the original Files folder. Continuing imports the outline without the document files.' :
+        'Păstrează fișierul .scrivx alături de dosarul original Files. Dacă alegi doar structura, documentele vor fi fără text.'
+    });
+    if (response !== 1) return null;
+  }
+  const dest = await dialog.showOpenDialog(win, { title: en ? 'Choose a destination for the new project' : 'Unde salvez proiectul Pneuma Sofer?', properties: ['openDirectory', 'createDirectory'] });
   if (dest.canceled) return null;
   const result = importScriv(src.filePaths[0], dest.filePaths[0]);
   releaseWindow(e.sender.id);
@@ -1487,7 +1547,7 @@ handle('import:scriv', async (e) => {
 handle('compile:export', async (e, dir, project, format, options) => {
   assertOpened(dir);
   options = { ...(options || {}), projectDir: dir }; // media only from the opened project
-  const read = (id) => store.readDoc(dir, id);
+  const read = compileReader(dir, options);
   const info = compile.OUTPUT_FORMATS[format];
   if (!info) throw new Error(`Format necunoscut: ${format}`);
   const res = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
@@ -1563,9 +1623,15 @@ const snapPath = (dir, id, file) => {
   if (!/^[A-Za-z0-9-]+$/.test(String(id)) || !/^[\w.-]+\.json$/.test(String(file))) throw new Error('Snapshot invalid');
   return path.join(dir, 'snapshots', id, file);
 };
-handle('snap:counts', (_e, dir) => {
+handle('snap:counts', async (e, dir) => {
   assertOpened(dir);
-  return store.snapshotCounts(dir);
+  assertOwner(e.sender, dir);
+  const id = e.sender.id;
+  const scan = Symbol();
+  snapshotScans.set(id, scan);
+  const active = () => snapshotScans.get(id) === scan;
+  try { return await store.snapshotCountsAsync(dir, active); }
+  finally { if (active()) snapshotScans.delete(id); }
 });
 handle('snap:delete', (e, dir, id, file) => {
   assertOpened(dir);
@@ -1628,14 +1694,19 @@ handle('snap:export', async (e, dir, id, file, docTitle) => {
 handle('spell:listWords', (e) => e.sender.session.listWordsInSpellCheckerDictionary());
 handle('spell:removeWord', (e, word) => e.sender.session.removeWordFromSpellCheckerDictionary(String(word)));
 
+function compileReader(dir, options) {
+  const kind = options?.selectionContent === 'inspector' ? 'notes' : 'docs';
+  return id => store.readDoc(dir, id, kind);
+}
+
 handle('compile:titleProof', (_e, dir, project, format, options) => {
   assertOpened(dir);
-  return compile.compileTitleProof(project, (id) => store.readDoc(dir, id), format, options);
+  return compile.compileTitleProof(project, compileReader(dir, options), format, options);
 });
 
 handle('compile:preview', (_e, dir, project, options) => {
   assertOpened(dir);
-  return compile.previewHtml(project, (id) => store.readDoc(dir, id), options);
+  return compile.previewHtml(project, compileReader(dir, options), options);
 });
 
 const agentAudits = new WeakMap();

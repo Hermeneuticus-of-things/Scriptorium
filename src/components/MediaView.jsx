@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { t } from '../lib/i18n.js';
+import { t, uiLocale } from '../lib/i18n.js';
 import { mediaKind, dataUrlBytes, pdfPageCount } from '../lib/researchMedia.js';
 import { activeFocusEngine } from '../lib/focusMenus.js';
 import { imageViewSurfaceId, registerImageViewerSurface } from '../lib/focusMediaView.js';
@@ -20,6 +20,7 @@ import WebArchiveView from './WebArchiveView.jsx';
 // handler as the split pane). The image viewer's zoom steps are the surface's zoomIn/zoomOut
 // commands. Without any engine the viewer behaves exactly as before.
 export default function MediaView({ api, dir, node, onError, onPatch, onInsertTimestamp, onAppendNotes, onOpenBeside, onClose, pane = 'main', focusArmed = null }) {
+  const [savedImage,setSavedImage]=useState(null);
   const [src, setSrc] = useState(null); // { url, view, pages }
   const media = node.media;
   const kind = mediaKind(media);
@@ -106,9 +107,15 @@ export default function MediaView({ api, dir, node, onError, onPatch, onInsertTi
         {onOpenBeside && (
           <button className="link" onClick={onOpenBeside}>{t('ui.rmedia.deschide_alaturi')}</button>
         )}
-        {src && (
-          <a className="link" href={src.url} download={media.name}>
-            {t('ui.mediaView.salveaza_o_copie')}
+        {src && kind==='image' && api.saveImage ? <>
+          <button type="button" onClick={async()=>{
+            try {const dest=await api.saveImage(dir,file);setSavedImage(dest?{file,dest}:null);}
+            catch(err){onError?.(err);}
+          }}>{uiLocale().startsWith('en')?'Save image as…':'Salvează imaginea ca…'}</button>
+          {savedImage?.file===file && <span role="status" style={{overflowWrap:'anywhere'}}>{savedImage.dest}</span>}
+        </> : src && (
+          <a className={kind==='image' ? 'button' : 'link'} href={src.url} download={media.name}>
+            {kind==='image' ? (uiLocale().startsWith('en') ? 'Save image as…' : 'Salvează imaginea ca…') : t('ui.mediaView.salveaza_o_copie')}
           </a>
         )}
       </div>

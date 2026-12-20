@@ -47,7 +47,7 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await pause
  },dir);
  async function invoke(cmd){
    await until(()=>app.evaluate(({BrowserWindow},cmd)=>{
-     function find(items){for(const i of items||[]){if(i.id===cmd&&i.enabled)return i;const other=find(i.submenu?.items);if(other)return other;}}
+     function find(items){for(const i of items||[]){if((i.id===cmd||i.id?.startsWith(`scoped:${cmd}:`))&&i.enabled)return i;const other=find(i.submenu?.items);if(other)return other;}}
      const item=find(global.nativeMenu?.items);
      if(!item)return false;
      item.click(item,BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html')),{});
@@ -186,6 +186,23 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await pause
    return times;
  },{dir,id}));
  console.log('PASS session revoked on Close Project and remains revoked on reopen');
+ const second=path.join(base,'Other.scribner');
+ const other=store.createProject(second,'Other fixture','blank');
+ const node=store.newNode('text','Other document');
+ other.tree.find(n=>n.root==='draft').children=[node];
+ store.writeDoc(second,node.id,'docs','<p>Second project fixture</p>');
+ store.saveProject(second,other);
+ for(const [target,body] of [[second,'Second project fixture'],[dir,'Original fixture body. LOCAL']]){
+   await app.evaluate(({dialog},target)=>{
+     dialog.showOpenDialog=async()=>({canceled:false,filePaths:[target]});
+     global.tick=0;
+   },target);
+   const started=Date.now();
+   await invoke('fileOpenProject');
+   await editor.getByText(body,{exact:true}).waitFor();
+   console.log('File > Open project ms',Date.now()-started,'main tick',await app.evaluate(()=>global.tick));
+   await call('get_active_project',{},true);
+ }
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(async()=>{
  await client?.close();
  if(app){const child=app.process();const timer=setTimeout(()=>child.kill(),4000);

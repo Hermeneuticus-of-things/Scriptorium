@@ -4,7 +4,7 @@ import fs from 'fs';
 const src = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 describe('Compile preview — panou, nu umflare', () => {
-  it('preview-ul stă în grila cd-body (a doua coloană), cu scroll propriu', () => {
+  it('preview-ul stă în grila cd-body (vedere separată), cu scroll propriu', () => {
     const c = src('src/components/CompileDialog.jsx');
     const bodyStart = c.indexOf('<div className="cd-body">');
     const previewStart = c.indexOf('{preview !== null && (', bodyStart);
@@ -12,7 +12,8 @@ describe('Compile preview — panou, nu umflare', () => {
     expect(previewStart).toBeGreaterThan(bodyStart);      // înăuntrul cd-body
     expect(previewStart).toBeLessThan(actionsStart);      // înaintea acțiunilor
     expect(c).toContain('cd-preview-scroll');
-    expect(c).toContain('compile-dialog.with-preview');
+    expect(c).toContain('[data-view=preview]) .cd-body > .cd-main');
+    expect(c).toContain('[data-view=proof] > .cd-body{display:none}');
   });
   it('acțiunile (Salvează/Compilează) sunt sticky — mereu vizibile', () => {
     expect(src('src/components/CompileDialog.jsx')).toContain('actions cd-actions');

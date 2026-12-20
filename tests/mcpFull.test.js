@@ -95,6 +95,7 @@ const NEW_READ_TOOLS = (ctx) => ({
 const PRELOAD_COVERAGE = {
   adaptiveAudit: 'audit_run',
   compileTitleProof: 'inspect_compile',
+  saveImage: 'gui: save a project image through the native destination picker. MCP already reads project media',
   restoreReviewedPassage: 'gui: restores an exact passage after the reader confirms an on-screen comparison; the local reading baseline is not an MCP resource',
   onServicesChanged: 'gui:reactive service configuration notification, not a business operation',
   onWindowCloseRequest: 'gui: cererea de închidere a ferestrei, cu alegere explicită Save/Discard/Cancel',

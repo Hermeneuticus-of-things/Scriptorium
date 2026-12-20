@@ -4,7 +4,7 @@ import { uiRo, uiEn } from './i18n-ui.js';
 const ro = {
   // menu groups
   'menu.fileNewProject': 'Proiect nou…', 'menu.fileOpenProject': 'Deschide din disc…',
-  'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Convertește proiect Scrivener…', 'cmd.convertScrivProject': 'Convertește proiect Scrivener…',
+  'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Importă proiect .scrivx…', 'cmd.convertScrivProject': 'Importă proiect .scrivx…',
   'menu.fileRecentCurrent': 'Proiectul este deja deschis.', 'menu.fileRecentMissing': 'Dosarul proiectului lipsește.',
   'menu.fileRecentEmpty': 'Niciun proiect recent.',
   'menu.fileSwitchPending': 'Mai sunt modificări nesalvate. Salvează înainte să schimbi proiectul.',
@@ -27,7 +27,7 @@ const ro = {
   // commands
   'cmd.wordFrequency': 'Frecvența cuvintelor', 'cmd.save': 'Salvează acum', 'cmd.compile': 'Compilează…', 'cmd.import': 'Importă Word / text / Markdown…',
   'cmd.importFiles': 'Importă fișiere (RTF, ODT, HTML, Fountain, media)…', 'cmd.importOpml': 'Importă OPML…',
-  'cmd.importWeb': 'Importă pagină web…', 'cmd.exportFiles': 'Exportă documente / OPML / CSV…', 'cmd.saveAs': 'Salvează ca…',
+  'cmd.importWeb': 'Importă pagină web…', 'cmd.exportFiles': 'Exportă documente / OPML / CSV…', 'cmd.saveAs': 'Salvează ca proiect nou și deschide copia…',
   'cmd.nameGen': 'Generator de nume…', 'cmd.scratchpad': 'Ciorne (Scratchpad)', 'cmd.speech': 'Panou voce',
   'cmd.scriptOff': 'Mod scenariu: dezactivat', 'cmd.exportFdx': 'Exportă scenariu .fdx…', 'cmd.exportFountain': 'Exportă scenariu Fountain…',
   'cmd.floatInspector': 'Inspector plutitor (compoziție)',
@@ -40,7 +40,7 @@ const ro = {
   'cmd.bookmarks': 'Semne de carte ale proiectului…',
   'cmd.bookmarkAdd': 'Adaugă documentul la semne de carte',
   'cmd.projectNotes': 'Note proiect (file)…',
-  'cmd.exportScriv': 'Exportă ca proiect .scriv…',
+  'cmd.exportScriv': 'Exportă proiect .scriv cu .scrivx…',
   'cmd.syncOut': 'Sincronizează cu folder extern: scrie…',
   'cmd.syncIn': 'Sincronizează cu folder extern: citește modificările',
   'cmd.importBib': 'Importă bibliografie (Zotero BibTeX / CSL-JSON)…',
@@ -272,7 +272,7 @@ const ro = {
 
 const en = {
   'menu.fileNewProject': 'New Project…', 'menu.fileOpenProject': 'Open from Disk…',
-  'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Convert Scrivener Project…', 'cmd.convertScrivProject': 'Convert Scrivener Project…',
+  'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Import .scrivx project…', 'cmd.convertScrivProject': 'Import .scrivx project…',
   'menu.fileRecentCurrent': 'The project is already open.', 'menu.fileRecentMissing': 'The project folder is missing.',
   'menu.fileRecentEmpty': 'No recent projects.',
   'menu.fileSwitchPending': 'There are unsaved changes. Save them before switching projects.',
@@ -294,7 +294,7 @@ const en = {
   'cmd.findNext': 'Find next', 'cmd.findPrev': 'Find previous', 'cmd.findUseSel': 'Use selection for find', 'cmd.findFormat': 'Find by formatting…',
   'cmd.wordFrequency': 'Word frequency', 'cmd.save': 'Save now', 'cmd.compile': 'Compile…', 'cmd.import': 'Import Word / text / Markdown…',
   'cmd.importFiles': 'Import files (RTF, ODT, HTML, Fountain, media)…', 'cmd.importOpml': 'Import OPML…',
-  'cmd.importWeb': 'Import web page…', 'cmd.exportFiles': 'Export documents / OPML / CSV…', 'cmd.saveAs': 'Save as…',
+  'cmd.importWeb': 'Import web page…', 'cmd.exportFiles': 'Export documents / OPML / CSV…', 'cmd.saveAs': 'Save as new project and open copy…',
   'cmd.nameGen': 'Name generator…', 'cmd.scratchpad': 'Scratchpad', 'cmd.speech': 'Voice panel',
   'cmd.scriptOff': 'Script mode: off', 'cmd.exportFdx': 'Export screenplay (.fdx)…', 'cmd.exportFountain': 'Export Fountain script…',
   'cmd.floatInspector': 'Floating Inspector (composition)',
@@ -307,7 +307,7 @@ const en = {
   'cmd.bookmarks': 'Project bookmarks…',
   'cmd.bookmarkAdd': 'Add document to bookmarks',
   'cmd.projectNotes': 'Project notes (tabs)…',
-  'cmd.exportScriv': 'Export as .scriv project…',
+  'cmd.exportScriv': 'Export .scriv project with .scrivx…',
   'cmd.syncOut': 'Sync with external folder: write…',
   'cmd.syncIn': 'Sync with external folder: read changes',
   'cmd.importBib': 'Import bibliography (Zotero BibTeX / CSL-JSON)…',
