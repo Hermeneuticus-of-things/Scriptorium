@@ -8,7 +8,8 @@ const { _electron } = require('playwright');
 const store = require('../../lib/store.cjs');
 
 const root = path.resolve(__dirname, '../..');
-const base = fs.mkdtempSync(path.join(os.tmpdir(), 'pneuma-file-menu-e2e-'));
+// The Windows runner may give TEMP as RUNNER~1. Use the same canonical spelling as project:open.
+const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'pneuma-file-menu-e2e-')));
 const profile = path.join(base, 'profile');
 const appData = path.join(base, 'appData');
 const dir = path.join(base, 'Editorial.scribner');
