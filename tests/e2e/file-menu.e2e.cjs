@@ -141,8 +141,11 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
     await page.locator('.find-bar input').first().fill('Original');
     await page.keyboard.press('Escape');
     await page.locator('.find-bar').waitFor({state:'hidden',timeout:4000});
+    // TipTap restores focus on the next animation frame. Select only after that restoration.
     await editor.click();
-    await page.keyboard.press('Home');
+    await editor.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await eventually(()=>editor.evaluate(el=>el===document.activeElement),'editor regained focus');
+    await page.keyboard.press('Control+Home');
     await page.keyboard.press('Control+Shift+ArrowRight');
     await eventually(async()=> (await page.evaluate(()=>window.getSelection().toString())).trim()==='Original','selected Original');
     await eventually(async()=> (await page.locator('.footer-words').innerText()).includes('1 din 3'),'editor count reflects selection');
@@ -382,9 +385,16 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
     assert.deepEqual(errors, []);
     console.log('PASS native File first: home and editor, real recent projects, Open, Save, Save As with writable isolated copy, actual HTML Compile, New cancel/create');
   } finally { if (app) {
-    // Close only our synthetic process. Do not race last-window destruction against Playwright's quit request.
-    await app.evaluate(({app})=>{setTimeout(()=>app.exit(0),500);}).catch(()=>{});
-    await app.close().catch(()=>{});
+    const child=app.process();
+    const exited=new Promise(resolve=>{
+      if(child.exitCode!==null||child.signalCode)resolve();
+      else child.once('exit',resolve);
+    });
+    const timer=setTimeout(()=>{if(child.exitCode===null&&!child.signalCode)child.kill();},5000);
+    try {
+      await Promise.race([exited,app.evaluate(({app})=>{setTimeout(()=>app.exit(0),100);}).catch(()=>{})]);
+      await exited;
+    }finally{clearTimeout(timer);}
     console.log('File workflow fixture closed');
   } }
 })().catch(error => { console.error(error); process.exitCode = 1; });
