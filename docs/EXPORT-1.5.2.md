@@ -17,6 +17,12 @@
 
 **Exportă documente / OPML / CSV** permite exportul individual al documentelor. Notele de lucru și sinopsisul sunt opționale. Pentru o imagine din proiect, deschide-o și alege **Salvează imaginea ca…**. Se copiază originalul.
 
+## Proiecte .scrivx
+
+În **Fișier → Importă**, alege **Importă proiect .scrivx…**, deschide dosarul .scriv și selectează fișierul .scrivx. Alege apoi unde să se creeze copia de lucru .scribner. Păstrează dosarul Files lângă fișierul .scrivx. Fără Files/Data sau Files/Docs, poți alege explicit doar structura, fără textele documentelor.
+
+În **Fișier → Exportă**, comanda **Exportă proiect .scriv cu .scrivx…** creează un dosar de proiect. Transferă întregul dosar .scriv pentru a păstra textele. Folosește exportul din nou când dorești o copie actualizată.
+
 ## Performanță
 
 Numărarea versiunilor salvate se face asincron. La schimbarea proiectului, aplicația oprește scanarea veche și calibrarea în curs. Pentru diagnostic, slow-ipc.json din profilul aplicației înregistrează local până la 50 de operații sincrone lente pe sesiune, cu ora, numele operației și durata. Nu include căi sau conținutul cărții. Cauza completă a blocajului intermitent rămâne în investigare.

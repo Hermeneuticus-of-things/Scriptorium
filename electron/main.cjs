@@ -1523,7 +1523,19 @@ handle('import:scriv', async (e) => {
   // its .scrivx). importScriv takes either the file or the folder.
   const src = await dialog.showOpenDialog(win, { title: 'Alege proiectul .scriv (fișierul .scrivx din el)', properties: ['openFile'], filters: [{ name: 'Proiect .scriv', extensions: ['scrivx'] }] });
   if (src.canceled) return null;
-  const dest = await dialog.showOpenDialog(win, { title: 'Unde salvez proiectul Pneuma Sofer?', properties: ['openDirectory', 'createDirectory'] });
+  const { dir: source } = require('../lib/scrivImport.cjs').scrivProject(src.filePaths[0]);
+  const en = readSettings().language === 'en';
+  if (!['Data','Docs'].some(name=>fs.statSync(path.join(source,'Files',name),{throwIfNoEntry:false})?.isDirectory())) {
+    const { response } = await dialog.showMessageBox(win, {
+      type:'warning', defaultId:0, cancelId:0,
+      buttons: en ? ['Cancel','Import structure only'] : ['Anulează','Importă doar structura'],
+      message: en ? 'The project text folder is missing.' : 'Lipsește dosarul cu textele proiectului.',
+      detail: en ? 'Keep the .scrivx file beside the original Files folder. Continuing imports the outline without the document files.' :
+        'Păstrează fișierul .scrivx alături de dosarul original Files. Dacă alegi doar structura, documentele vor fi fără text.'
+    });
+    if (response !== 1) return null;
+  }
+  const dest = await dialog.showOpenDialog(win, { title: en ? 'Choose a destination for the new project' : 'Unde salvez proiectul Pneuma Sofer?', properties: ['openDirectory', 'createDirectory'] });
   if (dest.canceled) return null;
   const result = importScriv(src.filePaths[0], dest.filePaths[0]);
   releaseWindow(e.sender.id);

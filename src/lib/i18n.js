@@ -4,7 +4,7 @@ import { uiRo, uiEn } from './i18n-ui.js';
 const ro = {
   // menu groups
   'menu.fileNewProject': 'Proiect nou…', 'menu.fileOpenProject': 'Deschide din disc…',
-  'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Convertește proiect Scrivener…', 'cmd.convertScrivProject': 'Convertește proiect Scrivener…',
+  'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Importă proiect .scrivx…', 'cmd.convertScrivProject': 'Importă proiect .scrivx…',
   'menu.fileRecentCurrent': 'Proiectul este deja deschis.', 'menu.fileRecentMissing': 'Dosarul proiectului lipsește.',
   'menu.fileRecentEmpty': 'Niciun proiect recent.',
   'menu.fileSwitchPending': 'Mai sunt modificări nesalvate. Salvează înainte să schimbi proiectul.',
@@ -40,7 +40,7 @@ const ro = {
   'cmd.bookmarks': 'Semne de carte ale proiectului…',
   'cmd.bookmarkAdd': 'Adaugă documentul la semne de carte',
   'cmd.projectNotes': 'Note proiect (file)…',
-  'cmd.exportScriv': 'Exportă ca proiect .scriv…',
+  'cmd.exportScriv': 'Exportă proiect .scriv cu .scrivx…',
   'cmd.syncOut': 'Sincronizează cu folder extern: scrie…',
   'cmd.syncIn': 'Sincronizează cu folder extern: citește modificările',
   'cmd.importBib': 'Importă bibliografie (Zotero BibTeX / CSL-JSON)…',
@@ -272,7 +272,7 @@ const ro = {
 
 const en = {
   'menu.fileNewProject': 'New Project…', 'menu.fileOpenProject': 'Open from Disk…',
-  'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Convert Scrivener Project…', 'cmd.convertScrivProject': 'Convert Scrivener Project…',
+  'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Import .scrivx project…', 'cmd.convertScrivProject': 'Import .scrivx project…',
   'menu.fileRecentCurrent': 'The project is already open.', 'menu.fileRecentMissing': 'The project folder is missing.',
   'menu.fileRecentEmpty': 'No recent projects.',
   'menu.fileSwitchPending': 'There are unsaved changes. Save them before switching projects.',
@@ -307,7 +307,7 @@ const en = {
   'cmd.bookmarks': 'Project bookmarks…',
   'cmd.bookmarkAdd': 'Add document to bookmarks',
   'cmd.projectNotes': 'Project notes (tabs)…',
-  'cmd.exportScriv': 'Export as .scriv project…',
+  'cmd.exportScriv': 'Export .scriv project with .scrivx…',
   'cmd.syncOut': 'Sync with external folder: write…',
   'cmd.syncIn': 'Sync with external folder: read changes',
   'cmd.importBib': 'Import bibliography (Zotero BibTeX / CSL-JSON)…',

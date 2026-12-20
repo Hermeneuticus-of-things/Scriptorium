@@ -429,7 +429,23 @@ const flat = (nodes, out = []) => {
     if (!scriv) return;
     const re = path.join(W, 'reimport');
     fs.mkdirSync(re, { recursive: true });
-    await answer(path.join(out, scriv), re);
+    const sourceDir=path.join(out,scriv);
+    const index=fs.readdirSync(sourceDir).find(f=>f.endsWith('.scrivx'));
+    check('project index .scrivx written', Boolean(index));
+    const single=path.join(W,'single.scrivx');
+    fs.copyFileSync(path.join(sourceDir,index),single);
+    await answer(single);
+    await app.evaluate(({dialog})=>{
+      global.__originalBox=dialog.showMessageBox;
+      dialog.showMessageBox=async(_win,opts)=>{
+        if(opts.defaultId!==0 || !opts.detail.includes('Files'))throw Error('Missing index warning');
+        return {response:0};
+      };
+    });
+    const canceled=await win.evaluate(()=>window.api.importScriv());
+    await app.evaluate(({dialog})=>{dialog.showMessageBox=global.__originalBox;});
+    check('standalone index cancellation preserves the current project',canceled===null);
+    await answer(path.join(sourceDir,index), re);
     const imp = await win.evaluate(() => window.api.importScriv()).catch((e) => ({ error: e.message }));
     check('re-import .scriv', imp && imp.dir && !imp.error, imp?.error || imp?.dir);
     if (!imp?.dir) return;

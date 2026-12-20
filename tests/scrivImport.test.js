@@ -135,6 +135,15 @@ const find = (tree, title) => {
 };
 
 describe('lossless .scriv import', () => {
+  it('imports a single index with a warning and never archives unrelated siblings',()=>{
+    const source=makeProject();
+    const standalone=path.join(tmp,'Standalone.scrivx');
+    fs.copyFileSync(path.join(source,'Drumul.scrivx'),standalone);
+    fs.writeFileSync(path.join(tmp,'unrelated.txt'),'not part of the project');
+    const {dir,stats}=importScriv(standalone,tmp);
+    expect(stats.warnings.some(w=>w.includes('Files/Data'))).toBe(true);
+    expect(fs.readdirSync(path.join(dir,'import-original'))).toEqual(['Standalone.scrivx']);
+  });
   it('imports everything and reports it', () => {
     const { dir, project, stats } = importScriv(makeProject(), tmp);
 
