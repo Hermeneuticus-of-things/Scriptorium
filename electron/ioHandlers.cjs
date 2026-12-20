@@ -166,13 +166,13 @@ module.exports = function register({ handle, dialog, BrowserWindow, store, asser
     return templates.importUserTemplate(res.filePaths[0], templatesDir());
   });
   // Returns {dir}; the renderer then opens it with openProject(dir) (it is in the recent list).
-  handle('io:newFromTemplate', async (e, title, templateId) => {
+  handle('io:newFromTemplate', async (e, title, templateId, format) => {
     const name = String(title || '').trim();
     if (!name) throw new Error('Titlul lipsește.');
     const res = await dialog.showOpenDialog(winOf(e), { title: 'Alege folderul în care se creează proiectul', properties: ['openDirectory', 'createDirectory'] });
     if (res.canceled) return null;
     const dir = store.projectDirFor(res.filePaths[0], name);
-    templates.createFromUserTemplate(templatesDir(), templateId, dir, name);
+    templates.createFromUserTemplate(templatesDir(), templateId, dir, name, format);
     rememberRecent(dir, name);
     return { dir };
   });

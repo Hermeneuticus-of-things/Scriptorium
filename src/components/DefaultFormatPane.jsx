@@ -88,6 +88,7 @@ export default function DefaultFormatPane({ value, onChange }) {
       <div className="row">
         <FontPick label="Font" value={f.font} disabled={off} onChange={(v) => set({ font: v })} />
         <label>{tr('ui.projectSettingsDialog.marime_px')}{n('size', { min: 8, max: 48 })}</label>
+        <label className="check"><input type="checkbox" disabled={off} checked={f.weight==='bold'} onChange={e=>set({weight:e.target.checked?'bold':''})}/>{tr('ui.menu.bold')}</label>
         <label>
           {tr('ui.dfp.aliniere')}
           <select value={f.align || ''} disabled={off} onChange={(e) => set({ align: e.target.value })}>
@@ -110,7 +111,7 @@ export default function DefaultFormatPane({ value, onChange }) {
         <label>{tr('ui.dfp.spatiu_inainte')} (em){n('spaceBefore', { min: 0, max: 3, step: 0.1 })}</label>
         <label>{tr('ui.dfp.spatiu_dupa')} (em){n('spaceAfter', { min: 0, max: 3, step: 0.1 })}</label>
       </div>
-      <div className="dfp-sample" style={{ fontFamily: (!off && f.font) || undefined, fontSize: (!off && num(f.size)) || undefined, lineHeight: (!off && num(f.lineHeight)) || undefined }}>
+      <div className="dfp-sample" style={{ fontWeight: (!off && f.weight) || undefined, fontFamily: (!off && f.font) || undefined, fontSize: (!off && num(f.size)) || undefined, lineHeight: (!off && num(f.lineHeight)) || undefined }}>
         {[0, 1].map((i) => (
           <p
             key={i}
@@ -125,10 +126,7 @@ export default function DefaultFormatPane({ value, onChange }) {
         ))}
       </div>
       <h3>{tr('ui.dfp.note_si_subsol')}</h3>
-      <div className="row">
-        <FontPick label={tr('ui.dfp.font_notite')} value={f.notesFont} disabled={off} onChange={(v) => set({ notesFont: v })} />
-        <label>{tr('ui.projectSettingsDialog.marime_px')}{n('notesSize', { min: 8, max: 32 })}</label>
-      </div>
+      <p className="muted">{tr('ui.look.insp_path')}</p>
       <div className="row">
         <FontPick label={tr('ui.dfp.font_subsol')} value={f.footnoteFont} disabled={off} onChange={(v) => set({ footnoteFont: v })} />
         <label>{tr('ui.projectSettingsDialog.marime_px')}{n('footnoteSize', { min: 8, max: 32 })}</label>

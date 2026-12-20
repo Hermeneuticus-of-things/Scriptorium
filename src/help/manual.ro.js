@@ -26,7 +26,7 @@ export const MANUAL_RO = [
 <li><strong>Inspectorul</strong> (dreapta): sinopsis, metadate, note, snapshot-uri, comentarii. Se arată și se ascunde cu ${k('Ctrl+Shift+I')}.</li>
 </ul>
 <p>Bara de sus e aerisită: ⌂ (închide proiectul), Înapoi/Înainte, titlul proiectului, comutatorul <em>Editor / Corkboard / Outline</em>, <em>Compile</em> și <em>Inspector</em>. Restul comenzilor sunt în meniuri: <em>Fișier, Editare, Vizualizare, Proiect, Documente, Navigare, Unelte, AI, Ajutor</em> (în aplicația desktop, în meniul nativ al ferestrei). Comenzile înrudite sunt grupate în submeniuri (▸), de exemplu <em>Fișier → Importă ▸ / Exportă ▸</em>; <em>Format</em> e un submeniu în <em>Editare</em>, iar <em>Fereastră</em> (layout-uri, ecran complet) unul în <em>Vizualizare</em>. Split-ul editorului e în <em>Vizualizare → Împarte editorul</em> (și pe bara documentului), Compunerea în <em>Vizualizare</em> (F11).</p>
-<p><strong>Meniul AI</strong> adună tot ce ține de AI: <em>Asistent AI</em> (panoul), <em>I-REP / I-EDIT</em>, <em>AI pe selecție ▸</em> (cercetare, explică, corectează, traduce, răspuns din cercetarea proiectului), <em>AI pe toată cartea ▸</em> (sinopsis în bloc, consistență, revizie pe niveluri), <em>NotebookLM ▸</em>, <em>Setări AI…</em> și, în aplicația desktop, <em>Conectează la Claude (MCP)…</em>. Cu AI oprit, în meniu rămân doar <em>I-REP</em> (funcționează fără AI) și <em>Setări AI…</em> (ca să-l pornești din nou).</p>
+<p><strong>Meniul AI</strong> adună tot ce ține de AI: <em>Asistent AI</em> (panoul), <em>I-REP / I-EDIT</em>, <em>AI pe selecție ▸</em> (cercetare, explică, corectează, traduce, răspuns din cercetarea proiectului), <em>AI pe toată cartea ▸</em> (sinopsis în bloc, consistență, revizie pe niveluri), <em>NotebookLM ▸</em>, <em>Setări AI…</em> și, în aplicația desktop, <em>Conexiuni MCP…</em>. Cu AI oprit, în meniu rămân doar <em>I-REP</em> (funcționează fără AI) și <em>Setări AI…</em> (ca să-l pornești din nou).</p>
 <p><strong>Bara se personalizează</strong> din <em>Vizualizare → Personalizează bara de instrumente…</em>: pentru bara de sus și pentru bara de formatare vezi elementele disponibile și pe cele din bară; adaugi, scoți, reordonezi (tragere sau butoanele ↑/↓; în listă Alt+↑/↓), pui separatoare și spații flexibile, alegi afișarea (pictogramă și text / doar pictogramă / doar text) și poți reveni cu <em>Restabilește implicit</em>. Ce scoți din bară rămâne accesibil din meniuri. Bara de formatare mută automat în <em>»</em> ce nu încape pe un rând.</p>
 <p>Lățimea panourilor se schimbă trăgând de marginea lor; programul ține minte layout-ul pentru fiecare proiect.</p>`,
       },
@@ -826,16 +826,9 @@ node scripts\ai-smoke.cjs nvidia</pre>
         id: 'yours-mcp',
         title: 'Legarea de Claude, Codex și alți agenți AI (MCP)',
         html: `<p>Pneuma Sofer are un server MCP inclus (peste 70 de unelte: binder, documente, note, metadate, snapshot-uri, căutare, Compile). Orice agent AI care știe MCP îl poate folosi. <strong>Nu ai nevoie de Node.js</strong>: programul instalat pornește serverul singur, cu variabila <code>ELECTRON_RUN_AS_NODE=1</code>. Agentul vede doar proiectele puse după <code>--project</code>; cu <code>--read-only</code> doar citește. Fiecare scriere face întâi un snapshot și se notează în <code>agent-log.jsonl</code> din proiect.</p>
-<p><strong>Cel mai simplu:</strong> deschide proiectul și alege <em>AI → Conectează la Claude (MCP)…</em>. Butonul scrie configurarea pentru Claude Desktop, iar celălalt copiază comanda pentru Claude Code, cu căile tale reale.</p>
-<h4>Comanda generală (aceeași pe orice calculator, pentru orice client AI)</h4>
-<p>Nu numește nicio carte și niciun utilizator: agentul vede proiectele din lista recentă din Pneuma Sofer (deschide cartea o dată în Pneuma Sofer).</p>
-<pre>claude mcp add pneuma --scope user -- cmd /c %LOCALAPPDATA%\\Programs\\Pneuma Sofer\\pneuma-mcp.cmd</pre>
-<p>Pentru clienții cu fișier JSON (Claude Desktop, Cursor, Windsurf, LM Studio, Gemini; la VS Code cheia e <code>servers</code>):</p>
-<pre>"pneuma": {
-  "command": "cmd",
-  "args": ["/c", "%LOCALAPPDATA%\\\\Programs\\\\Pneuma Sofer\\\\pneuma-mcp.cmd"]
-}</pre>
-<p>Codex: <code>codex mcp add pneuma -- cmd /c %LOCALAPPDATA%\\Programs\\Pneuma Sofer\\pneuma-mcp.cmd</code>. Doar citire: adaugă <code>--read-only</code> la sfârșit. Variantele de mai jos, cu proiect anume, rămân valabile.</p>
+<p>Deschide proiectul și alege <em>AI → Conexiuni MCP…</em>. Alege Codex și modul Propuneri. Activează și configurează clientul, apoi reconectează-l. Autorizează separat partajarea selecției. La redeschiderea cărții folosește Activează. Verifică diferențele înainte de acceptare. Suspendă scrierile din panoul MCP.</p>
+<h4>Serverul separat pe fișiere</h4>
+<p>Folosește întotdeauna <code>--project</code> cu folderul dorit și <code>--read-only</code> pentru citire. Fără proiect explicit, acest server poate vedea lista recentă.</p>
 <p>Căile de mai jos sunt cele ale installerului pe Windows (instalare pentru utilizatorul curent). Înlocuiește <code>Nume</code> cu numele tău de utilizator și calea proiectului cu a ta. Varianta portabilă: folosește calea unde ai pus-o.</p>
 <pre>Program:  C:\\Users\\Nume\\AppData\\Local\\Programs\\Pneuma Sofer\\Pneuma Sofer.exe
 Server:   C:\\Users\\Nume\\AppData\\Local\\Programs\\Pneuma Sofer\\resources\\app\\mcp\\server.mjs

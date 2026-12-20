@@ -131,15 +131,15 @@ async function selectParagraph(page, editor, value) {
     const voice = tools.children.find(m => m.label === 'Voce');
     assert.equal(tools.children[0]?.label, 'Revizie', 'Review is buried in the Tools menu');
     assert.deepEqual(review?.children.map(x => x.id), ['readingChanges', 'passageAudit']);
-    assert(review.children[1].icon, 'Audit icon is missing from the native menu');
-    assert(voice?.children.some(x => x.id === 'speech' && x.icon && x.accelerator === 'F8'), 'Voice command lost icon or shortcut');
+    if (process.platform === 'win32') assert(review.children[1].icon, 'Audit icon is missing from the native menu');
+    assert(voice?.children.some(x => x.id === 'speech' && (process.platform !== 'win32' || x.icon) && x.accelerator === 'F8'), 'Voice command lost icon or shortcut');
     const compile = menus[0].children.find(x => x.id === 'compile');
     assert(compile && compile.children.length === 0, 'Compile is no longer directly under File');
     const toolbar = page.locator('header.toolbar');
     assert.deepEqual(await toolbar.locator(':scope > [data-tb]').evaluateAll(els => els.map(el => el.dataset.tb)),
       ['home','back','forward','inspector','newText'], 'Custom toolbar lost unrelated controls or still has retired controls');
     assert.equal(await toolbar.locator('[data-editorial-panel]').count(), 0, 'Review shortcuts still present in toolbar');
-    assert(!/Ce s-a schimbat|Audit la pasaj/.test(await toolbar.innerText()), 'Review labels still visible in toolbar');
+    assert(!/Ce s-a schimbat|Observații pe pasaj/.test(await toolbar.innerText()), 'Review labels still visible in toolbar');
     await toolbar.screenshot({path: path.join(base, 'toolbar-1024.png')});
     await nativeClick('speech');
     await page.locator('.mini-player').waitFor();

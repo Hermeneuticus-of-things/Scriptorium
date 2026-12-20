@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t as tr, uiLocale } from '../lib/i18n.js';
 import { sanitizeHtml } from '../lib/sanitize.js';
 import { documentGroups, selectMany, sortSnapshots, toggleSort } from '../lib/snapshotList.js';
-import { parseQuery } from '../lib/snapshotSearch.js';
+import { parseSnapshotQuery } from '../lib/snapshotSearch.js';
 import SnapshotDiff from './SnapshotDiff.jsx';
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -46,7 +46,7 @@ export default function SnapshotManagerDialog({ api, dir, project, onChanged, on
       setRegexBad(false);
       return undefined;
     }
-    const m = parseQuery(q, regex);
+    const m = parseSnapshotQuery(q, regex);
     const t = setTimeout(async () => {
       if (m.error) {
         setRegexBad(true);

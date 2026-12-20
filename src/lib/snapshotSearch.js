@@ -19,7 +19,7 @@ export function toSearchText(html) {
 
 // Query → matcher. Plain: case-insensitive substring (no regex magic). Regex: 'i' flag.
 // An empty query matches nothing. Returns {test} or {test (always false), error}.
-export function parseQuery(query, regexMode) {
+export function parseSnapshotQuery(query, regexMode) {
   const q = String(query || '').trim();
   if (!q) return { test: () => false };
   if (!regexMode) {
@@ -42,3 +42,6 @@ export function matchSnapshot(snap, matcher) {
   if (matcher.test(toSearchText(snap.html))) where.push('text');
   return where;
 }
+
+// Public compatibility for existing integrations.
+export { parseSnapshotQuery as parseQuery };

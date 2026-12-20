@@ -38,3 +38,14 @@ describe('StatisticsDialog live window door', () => {
     expect(uiEn['ui.p11.ts_title']).not.toBe(uiEn['ui.statisticsDialog.statistici_de_text']);
   });
 });
+
+it('counts and times the same selected passage used by the frequency table',()=>{
+  mount({passage:'mare mare drum mare', currentId:'a', initialTab:'words'});
+  const pace=host.querySelector('[data-pace]');
+  act(()=>{pace.value='120';pace.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(host.querySelector('[data-duration]').textContent).toBe('4 cuvinte · ≈ 2 s');
+  expect([...host.querySelectorAll('tr')].some(row=>/mare\s*3/.test(row.textContent))).toBe(true);
+  const scope=host.querySelector('[data-scope]');
+  act(()=>{scope.value='document';scope.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(host.querySelector('[data-duration]').textContent).toContain('3 cuvinte');
+});

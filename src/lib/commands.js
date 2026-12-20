@@ -43,6 +43,7 @@ export const DEFAULT_KEYS = {
   save: 'Ctrl+S',
   newText: 'Ctrl+N',
   newFolder: 'Ctrl+Shift+N',
+  findDoc: 'Ctrl+F',
   findProject: 'Ctrl+Shift+F',
   // Quick Search (aplicația de referință §11.5) omnibox: Ctrl+O keeps the browser
   // address-bar metaphor; Ctrl+G is Go To, Ctrl+K is split. Ctrl+Alt is

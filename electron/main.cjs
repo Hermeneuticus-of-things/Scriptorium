@@ -301,7 +301,12 @@ function claimDir(sender, dir) {
 }
 
 // Frees the window's project (closed, crashed, reloaded, back to start screen).
+const editorReads = require('../lib/editorReads.cjs').editorReads();
+const liveSessions = new Map();
 function releaseWindow(wcId) {
+  editorReads.cancel(wcId);
+  liveSessions.get(wcId)?.then(s => s.stop()).catch(() => {});
+  liveSessions.delete(wcId);
   const dir = claims.release(wcId);
   if (dir) processClaims.release(dir);
   closeWatchers(wcId);
@@ -526,7 +531,10 @@ function createWindow() {
   win.webContents.on('will-navigate', guard);
   win.webContents.on('will-frame-navigate', (e) => e.isMainFrame === false || guard(e, e.url));
   win.webContents.on('will-redirect', guard);
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  const allowPanel = require('./panelWindow.cjs').panelWindows(win, isAppUrl);
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    const panel = allowPanel({url, frameName});
+    if (panel) return panel;
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
@@ -712,12 +720,12 @@ handle('settings:openBackupFolder', async (_e, dir) => {
 let chosenBackupDir = null;
 handle('templates:list', () => listTemplates());
 
-handle('project:new', async (e, title, templateId) => {
+handle('project:new', async (e, title, templateId, format) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const res = await dialog.showOpenDialog(win, { title: 'Alege folderul în care se creează proiectul', properties: ['openDirectory', 'createDirectory'] });
   if (res.canceled) return null;
   const dir = store.projectDirFor(res.filePaths[0], title);
-  const project = store.createProject(dir, title, templateId);
+  const project = store.createProject(dir, title, templateId, format);
   releaseWindow(e.sender.id);
   claimDir(e.sender, dir);
   rememberRecent(dir, title);
@@ -772,6 +780,13 @@ handle('project:open', async (e, dirArg) => {
 
 // Re-read project.json after an external change (no backup, no recent-list update).
 // The merge base stays where it is: the next save merges against it.
+handle('audit:adaptive', (e, dir, op, options) => {
+  assertOpened(dir);
+  assertOwner(e.sender, dir);
+  if (claims.dirOf(e.sender.id) !== path.resolve(dir)) throw Error('Inactive project');
+  if (op === 'saveProfile') return require('../lib/auditPreferences.cjs').save(dir, options);
+  return require('../lib/adaptiveAudit.cjs').audit(dir, op, options);
+});
 handle('project:reload', (e, dir) => {
   assertOpened(dir);
   assertOwner(e.sender, dir);
@@ -877,10 +892,12 @@ handle('project:copyInto', (e, dir, targetDir, ids) => {
   if (JSON.stringify(targetProj.tree) === before) return { count: 0, files: 0 };
   return { count: sel.nodes.length, files, target };
 });
-handle('doc:read', (_e, dir, id, kind) => {
+handle('doc:read', async (_e, dir, id, kind) => {
   assertOpened(dir);
   kind = kind === 'notes' ? 'notes' : 'docs';
-  const html = store.readDoc(dir, id, kind);
+  const html = await editorReads.load(_e.sender.id, dir, id, kind);
+  assertOpened(dir);
+  assertOwner(_e.sender, dir);
   // The version the window was given counts as known: a later autosave that overwrites exactly
   // this text must not be mistaken for the destruction of an outside edit (doc:write below).
   noteSelfWrite(path.join(dir, kind, `${id}.html`), html);
@@ -941,9 +958,9 @@ handle('doc:restoreReviewedPassage', (e, dir, id, expectedHtml, nextHtml) => {
 // the open project. Packaged builds run the server with Electron's own Node.
 handle('mcp:info', (_e, dir) => {
   assertOpened(dir);
-  // The general form (no project, no user name): the same line for every book and computer.
+  assertOwner(_e.sender,dir);
   const mc = require('../lib/mcpConfig.cjs');
-  const entry = app.isPackaged ? mcpEntry() : { command: 'node', args: [path.join(__dirname, '..', 'mcp', 'server.mjs')] };
+  const entry = app.isPackaged ? mcpEntry({projects:[dir],readOnly:true}) : { command:'node',args:[path.join(__dirname,'..','mcp','server.mjs'),'--project',dir,'--read-only'] };
   return { claudeCode: mc.claudeCodeCommand(entry), desktopJson: JSON.stringify({ mcpServers: { pneuma: entry } }, null, 2) };
 });
 
@@ -977,6 +994,7 @@ function trackerFor(dir, onFlush = () => {}) {
 }
 // content: the exact text written (recommended); without it a 2 s window is used.
 function noteSelfWrite(file, content) {
+  editorReads.changed(file);
   const abs = path.resolve(file);
   const projectDir = [...trackers.keys()].find((d) => abs.startsWith(d + path.sep));
   trackerFor(projectDir || (path.basename(abs) === 'project.json' ? path.dirname(abs) : path.dirname(path.dirname(abs)))).noteWrite(abs, content);
@@ -1612,8 +1630,20 @@ handle('compile:preview', (_e, dir, project, options) => {
   return compile.previewHtml(project, (id) => store.readDoc(dir, id), options);
 });
 
+const agentAudits = new WeakMap();
 handle('ai:run', (_e, payload) => {
   if (readSettings().aiEnabled === false) throw new Error('Funcțiile AI sunt oprite din Setări.');
+  if (payload?.action === 'audit_preuma') {
+    assertOpened(payload.dir);
+    assertOwner(_e.sender, payload.dir);
+    let active = agentAudits.get(_e.sender);
+    if (active?.dir !== payload.dir) {
+      active = {dir:payload.dir, invoke:require('../lib/auditPreuma.cjs').session()};
+      agentAudits.set(_e.sender, active);
+    }
+    if (claims.dirOf(_e.sender.id) !== path.resolve(payload.dir)) throw Error('Inactive project');
+    return ai.runAction({action:'audit_preuma'}, () => active.invoke(payload.dir, payload.tool, payload.args));
+  }
   // Provider, model and key come only from settings; the renderer can't pick them per call.
   const { provider, model, baseUrl, apiKey, signal: _ignored, onDelta: _no, runId, dir, rules: _r, ...rest } = payload || {};
   // Project AI rules apply to the assistant too (not to 'editorial': I-REP / I-EDIT carry them already).
@@ -1838,11 +1868,39 @@ handle('zotero:import', async (_e, { collection } = {}) => {
   return { entries: await require('../lib/zotero.cjs').fetchZoteroLibrary({ userId: zt.userId, apiKey: zt.apiKey, collection }) };
 });
 // Ajutor → Conectează la Claude (MCP): the installed app runs the MCP server itself (no Node.js needed).
-const mcpEntry = ({ projects = [], readOnly = false } = {}) =>
+const mcpEntry = ({ projects = [], readOnly = true } = {}) =>
   require('../lib/mcpConfig.cjs').serverEntry({ execPath: process.execPath, serverPath: path.join(app.getAppPath(), 'mcp', 'server.mjs'), projects, readOnly });
+function liveFor(e, dir) {
+  const wc = e.sender, id = wc.id;
+  const valid = () => !wc.isDestroyed() && claims.dirOf(id) === dir && claims.ownerOf(dir) === id && isAppUrl(wc.getURL());
+  if (!valid() || e.senderFrame !== wc.mainFrame) throw Error('Active project required');
+  if (!liveSessions.has(id)) {
+    const session = require('./liveSession.cjs').createSession({
+      dir, wc, profile: app.getPath('userData'), appRoot: app.getAppPath(), valid,
+      onWrite(doc, html) {
+        noteSelfWrite(path.join(dir, 'docs', doc + '.html'), html);
+        dirtyDirs.add(dir);
+      }
+    });
+    liveSessions.set(id,session);
+    session.catch(() => { if(liveSessions.get(id)===session)liveSessions.delete(id); });
+  }
+  return liveSessions.get(id);
+}
+handle('live:control', async (e,dir,opts) => ({
+  ...await (await liveFor(e,dir)).control(opts),
+  reads:editorReads.stats()
+}));
+handle('live:reply', async (e,dir,response) => (await liveFor(e,dir)).reply(response));
+handle('live:commit', async (e,dir,proposal) => (await liveFor(e,dir)).commit({proposal}));
+function fileEntry(e,opts) {
+  const dir=claims.dirOf(e.sender.id);
+  if(!dir||opts?.projects?.length!==1||opts.projects[0]!==dir)throw Error('Select the open project');
+  return mcpEntry({projects:[dir],readOnly:true});
+}
 handle('mcp:connectInfo', async (_e, opts = {}) => {
   const mc = require('../lib/mcpConfig.cjs');
-  const entry = mcpEntry(opts);
+  const entry = fileEntry(_e,opts);
   const clients = mc.MCP_CLIENTS.map((c) => ({
     id: c.id,
     label: c.label,
@@ -1854,8 +1912,8 @@ handle('mcp:connectInfo', async (_e, opts = {}) => {
   }));
   return { entry, command: mc.claudeCodeCommand(entry), desktopConfig: mc.claudeDesktopConfigPath(), clients };
 });
-handle('mcp:connectDesktop', async (_e, opts = {}) => require('../lib/mcpConfig.cjs').writeClaudeDesktopConfig(mcpEntry(opts)));
-handle('mcp:connectClient', async (_e, { id, opts = {} } = {}) => require('../lib/mcpConfig.cjs').writeClientConfig(id, mcpEntry(opts)));
+handle('mcp:connectDesktop', async (_e, opts = {}) => require('../lib/mcpConfig.cjs').writeClaudeDesktopConfig(fileEntry(_e,opts)));
+handle('mcp:connectClient', async (_e, { id, opts = {} } = {}) => require('../lib/mcpConfig.cjs').writeClientConfig(id, fileEntry(_e,opts)));
 handle('tts:speak', async (_e, { text } = {}) => {
   const sp = services.getService(readSettings(), 'speechify', safeStorage);
   return translate.speechifySpeak({ apiKey: sp.apiKey, voiceId: sp.voiceId, text });
@@ -1882,6 +1940,7 @@ app.on('before-quit', (event) => {
   backupAll(onClose).finally(() => app.quit());
 });
 app.on('will-quit', () => {
+  for(const s of liveSessions.values())s.then(v=>v.stop()).catch(()=>{});
   processClaims.releaseAll();
   stopBackupWorker();
 });

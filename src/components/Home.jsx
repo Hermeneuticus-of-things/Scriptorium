@@ -1,3 +1,4 @@
+import NewBookFormat from './NewBookFormat.jsx';
 import React, { useEffect, useState } from 'react';
 import { t as tr, categoryLabel } from '../lib/i18n.js';
 import { Icon } from './Icons.jsx';
@@ -40,6 +41,7 @@ export default function Home({ api, settings: initialSettings, onOpen, onError, 
     saveSettings({ recent: (settings.recent || []).filter((r) => pinned.includes(r.dir)) });
   };
   const recent = orderRecent(settings.recent || [], pinned);
+  const [bookFormat,setBookFormat]=useState({});
   const [title, setTitle] = useState('');
   const [templates, setTemplates] = useState([{ id: 'blank', name: tr('ui.home.gol') }]);
   const [templateId, setTemplateId] = useState(() => initialSettings?.defaultTemplate || 'novel');
@@ -51,10 +53,10 @@ export default function Home({ api, settings: initialSettings, onOpen, onError, 
   const chosen = templates.find((t) => t.id === templateId);
   const create = async () => {
     if (chosen && chosen.user && api.newFromTemplate) {
-      const r = await api.newFromTemplate(title.trim(), templateId);
+      const r = await api.newFromTemplate(title.trim(), templateId, bookFormat);
       return r ? api.openProject(r.dir) : null;
     }
-    return api.newProject(title.trim(), chosen ? templateId : 'novel');
+    return api.newProject(title.trim(), chosen ? templateId : 'novel', bookFormat);
   };
   const removeTemplate = async () => {
     if (!chosen || !chosen.user || !window.confirm(tr('ui.home.stergi_sablonul_x', { name: chosen.name }))) return;
@@ -187,6 +189,7 @@ export default function Home({ api, settings: initialSettings, onOpen, onError, 
             </div>
           </div>
         </div>
+        <NewBookFormat value={bookFormat} onChange={setBookFormat} />
         <div className="tpl-footer">
           <div className="tpl-menu-wrap">
             <button type="button" aria-haspopup="menu" aria-expanded={menu === 'opts'} onClick={() => toggleMenu('opts')}>{tr('ui.home.optiuni')} ▾</button>

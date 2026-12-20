@@ -20,19 +20,21 @@ export function diffSegments(before, result) {
   const parts = diffParts(before, result);
   if (!parts.length) return null;
   const changes = [];
+  let offset = 0;
   let cur = null; // {removed, added} acumulate din perechi adiacente
   let beforeBuf = '';
   let afterBuf = '';
   const flush = () => {
-    if (cur && beforeBuf.trim() && afterBuf.trim()) {
-      changes.push({ i: changes.length, removed: beforeBuf.trim(), added: afterBuf.trim(), before: beforeBuf, after: afterBuf });
+    if (cur && (beforeBuf || afterBuf)) {
+      changes.push({ i: changes.length, start:offset, removed: beforeBuf, added: afterBuf, before: beforeBuf, after: afterBuf });
     }
+    offset += beforeBuf.length;
     cur = null; beforeBuf = ''; afterBuf = '';
   };
   for (const p of parts) {
     if (p.removed) { cur = cur || {}; beforeBuf += p.value; }
     else if (p.added) { cur = cur || {}; afterBuf += p.value; }
-    else { flush(); }
+    else { flush(); offset += p.value.length; }
   }
   flush();
   if (!changes.length) return null;
@@ -75,8 +77,7 @@ export const countChanges = (before, result) => {
 };
 
 /** Fragment de context pentru card: vecinătățile schimbării din textul original. */
-export function changeContext(before, removed, width = 40) {
-  const i = before.indexOf(removed);
+export function changeContext(before, removed, width = 40, i = before.indexOf(removed)) {
   if (i < 0) return { lead: '', trail: '' };
   const lead = before.slice(Math.max(0, i - width), i).trimStart();
   const trail = before.slice(i + removed.length, i + removed.length + width).trimEnd();

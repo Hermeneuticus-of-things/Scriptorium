@@ -58,7 +58,7 @@ describe('View > Reading / Page / Zoom', () => {
     expect(view.items.some(x => x.id === 'dialogueFocus')).toBe(false);
     expect(reading.submenu.map((x) => x.id || x.label)).not.toContain('posNouns');
     expect(view.items.find((x) => x.label === 'menu.zoom').submenu.some((x) => x.label === 'Zoom 100%' && x.checked === true)).toBe(true);
-    expect(layout[0].group).toBe('app');
+    expect(layout[0].group).toBe('view');
   });
   it('reading lenses carry no page, zoom, ruler or invisibles item', () => {
     const labels = readingLensItems({ t, view: {}, setView: () => {} }).filter((x) => x !== '-').map((x) => x.label).join('|');

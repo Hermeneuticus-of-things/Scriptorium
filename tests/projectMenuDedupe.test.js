@@ -31,9 +31,9 @@ describe('Proiect menu without cross-menu duplicates', () => {
 
 describe('P10: stats and textStats unified', () => {
   it('opens one statistics dialog from two clear entry points', () => {
-    expect(app).toContain("['project', 'stats', tr('cmd.stats'), () => openProjectStatistics()]");
+    expect(app).toContain("['tools', 'stats', tr('cmd.stats'), () => openProjectStatistics()]");
     expect(app).not.toContain("['project', 'textStats'");
-    expect(app).toContain("['project', 'wordFrequency', tr('cmd.wordFrequency'), () => openProjectStatistics('wordFrequency')]");
+    expect(app).not.toContain("['project', 'wordFrequency'");
     expect((live.match(/cmd\.(stats|textStats|wordFrequency)'/g) || [])).toEqual([]);
   });
   it('the statistics dialog opens the live selection window', () => {

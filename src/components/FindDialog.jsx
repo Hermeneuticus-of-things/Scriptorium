@@ -48,7 +48,7 @@ export default function FindDialog({ project, docs, onOpen, onReplaceAll, onClos
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal wide" role="dialog" aria-label={t('ui.findDialog.cauta_in_proiect')} onClick={(e) => e.stopPropagation()}>
+      <div className="modal wide text-report" role="dialog" aria-label={t('ui.findDialog.cauta_in_proiect')} onClick={(e) => e.stopPropagation()}>
         <h2>{t('ui.findDialog.cauta_si_inlocuieste_in_proiect')}</h2>
         <div className="row">
           <label>

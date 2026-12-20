@@ -1,0 +1,9 @@
+::highlight(pneuma-live) {background:#ffe485;color:#252018}
+.live-review {position:fixed;bottom:32px;right:16px;z-index:90;max-height:60vh;max-width:min(440px,85vw);overflow:auto;background:var(--panel,Canvas);color:var(--text,CanvasText);box-shadow:0 3px 18px #0003;border-radius:8px;padding:6px}
+.live-review article {padding:10px;overflow-wrap:anywhere}
+.live-review del,.live-review ins {display:block;white-space:pre-wrap;padding:6px;margin-block:5px}
+.live-review del {background:#e4525229}
+.live-review ins {background:#37ba742b}
+.live-settings {display:grid;gap:8px;padding:12px;max-height:60vh;overflow:auto}
+.live-settings .live-row {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.live-settings details {overflow-wrap:anywhere}

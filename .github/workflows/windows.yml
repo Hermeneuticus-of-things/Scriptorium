@@ -1,6 +1,5 @@
 # Windows build: Inno Setup installer wizard (PneumaSofer-Setup-<version>.exe) and portable .exe.
-# Runs on every PR to main and on pushes to main (artifacts). Publishes a GitHub Release for v* tags and,
-# on main, for the version in package.json when no release v<version> exists yet (tag created by gh).
+# Main and PR builds produce artifacts. Numeric version tags publish releases after validation.
 name: Windows
 
 on:
@@ -48,6 +47,26 @@ jobs:
           npm install --no-save playwright@1.63.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run test:e2e
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Book registry, assistant, formatting and contextual menu checks
+        run: |
+          foreach ($suite in @('codex','ai-workspace','document-formatting')) {
+            node "tests/e2e/$suite.e2e.cjs"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $env:PNEUMA_QA_CONTEXTS = 'document,folder'
+          $env:PNEUMA_QA_COMMANDS = 'rename,duplicate,aiChapter,aiSection'
+          node tests/e2e/ergonomic-menus.e2e.cjs
+
+      - name: Audit Preuma Rust and MCP
+        run: |
+          cargo test --locked --manifest-path audit/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/e2e/adaptive-audit.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PNEUMA_ONLY_LIVE = '1'
+          node tests/e2e/file-menu.e2e.cjs
 
       - name: Package app and portable
         run: npm run dist:win
@@ -71,7 +90,7 @@ jobs:
           $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/MERGETASKS=addtopath' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exit $($p.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\Pneuma Sofer'
-          foreach ($f in 'Pneuma Sofer.exe','pneuma.cmd','pneuma-mcp.cmd','resources\app\build\icon.ico','resources\app\cli\pneuma.cjs','resources\app\mcp\server.mjs') { if (-not (Test-Path (Join-Path $app $f))) { throw "missing $f" } }
+          foreach ($f in 'Pneuma Sofer.exe','pneuma.cmd','pneuma-mcp.cmd','resources\app\build\icon.ico','resources\app\cli\pneuma.cjs','resources\app\mcp\server.mjs','resources\app\mcp\live.mjs','resources\app\lib\pneuma-audit.exe') { if (-not (Test-Path (Join-Path $app $f))) { throw "missing $f" } }
           $userPath = [Environment]::GetEnvironmentVariable('Path','User')
           if ($userPath -notlike "*$app*") { throw 'install folder not added to PATH' }
           & (Join-Path $app 'pneuma.cmd') --version

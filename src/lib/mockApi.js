@@ -2,7 +2,7 @@
 // browser. Keeps a demo project in memory so the UI can be tried without Electron.
 import { newNode } from './text.js';
 import { noteTitle } from './researchChat.js';
-import { parseQuery, matchSnapshot } from './snapshotSearch.js';
+import { parseSnapshotQuery, matchSnapshot } from './snapshotSearch.js';
 
 function demoProject() {
   // A short story with dates, points of view and several characters, so every view
@@ -383,11 +383,12 @@ export function createMockApi() {
     async importFile() {
       throw new Error('Importul de fișiere funcționează doar în aplicația desktop.');
     },
-    async newProject(title) {
+    async newProject(title, templateId, format) {
       const dir = `/demo/${title}.scribner`;
       const s = newNode('text', 'Capitolul 1');
       state.projects[dir] = {
         ...demoProject().project,
+        ...(format && Object.keys(format).length ? {defaultFormatting:{...format}} : {}),
         title,
       };
       state.projects[dir].tree[0].children = [s];
@@ -479,7 +480,7 @@ export function createMockApi() {
         .map(([id, list]) => ({ id, snaps: list.map(({ file, name, date }) => ({ file, name, date })) }));
     },
     async searchSnapshots(_dir, query, { regex = false } = {}) {
-      const m = parseQuery(query, regex);
+      const m = parseSnapshotQuery(query, regex);
       const out = [];
       for (const [id, list] of Object.entries(snaps)) {
         for (const s of list) {

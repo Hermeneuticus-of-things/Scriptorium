@@ -15,7 +15,7 @@ export const MENU_TIERS = {
   workflow: ['edit', 'insert', 'format', 'document', 'view', 'nav', 'tools', 'ai'],
 };
 // File is always the first menu when available, on startup and in the editor.
-export const MENU_GROUPS = ['file', 'project', 'app', 'edit', 'insert', 'format', 'document', 'view', 'nav', 'tools', 'ai', 'window', 'help'];
+export const MENU_GROUPS = ['file', 'edit', 'view', 'project', 'document', 'insert', 'format', 'nav', 'tools', 'ai', 'app', 'window', 'help'];
 // Commands that configure the PROGRAM (not a project, not the text): only in the Program menu.
 export const PROGRAM_COMMANDS = ['settings', 'shortcuts', 'customizeToolbar'];
 // Payloads give these actions stable native menu identifiers across renderer updates.
@@ -124,7 +124,7 @@ export function gotoItems(tree, { go, favorite = '★', skip = () => false } = {
 // Visual bands in existing top-level menus. null keeps unknown actions in source order.
 const WORKFLOW_BANDS = {
   tools: [
-    ['menu.editorialReview', 'readingChanges', 'passageAudit', 'grammarSel', 'checkSpelling'],
+    ['menu.editorialReview', 'stats', 'readingChanges', 'passageAudit', 'grammarSel', 'checkSpelling'],
     ['menu.lookup', 'menu.translate', 'menu.inProject', 'synonymsInApp'],
     ['menu.voice', 'speech', 'dictate', 'readHere'],
     null,

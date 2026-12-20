@@ -493,8 +493,8 @@ export function deleteCustomIcon(project, id) {
 }
 
 // ---- default formatting ---------------------------------------------------------------------
-export const FORMAT_KEYS = ['font', 'size', 'lineHeight', 'firstIndent', 'indentLeft', 'indentRight', 'spaceBefore', 'spaceAfter', 'align', 'notesFont', 'notesSize', 'footnoteFont', 'footnoteSize'];
-const TEXT_KEYS = new Set(['font', 'align', 'notesFont', 'footnoteFont']);
+export const FORMAT_KEYS = ['weight','font', 'size', 'lineHeight', 'firstIndent', 'indentLeft', 'indentRight', 'spaceBefore', 'spaceAfter', 'align', 'notesFont', 'notesSize', 'footnoteFont', 'footnoteSize'];
+const TEXT_KEYS = new Set(['weight','font', 'align', 'notesFont', 'footnoteFont']);
 /** Draft (all strings) for the default formatting pane; old `spacing` becomes spaceAfter. */
 export function formatDraft(f) {
   const src = { ...(f || {}) };

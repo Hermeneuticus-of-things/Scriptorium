@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { t } from '../lib/i18n.js';
+import { t, uiLocale } from '../lib/i18n.js';
 
 // Closes a dialog the same way Esc does: every dialog wires its backdrop click to onClose.
 function closeDialog(modal) {
@@ -39,6 +39,25 @@ export function decorateDialog(modal) {
 // A close "×" at the top-right of every dialog, since not everyone knows Esc. It closes the dialog
 // the same way Esc does. Only real modals (not the help window), and only when the dialog doesn't
 // provide its own. Re-checked on every scan: if React re-renders and drops the button, it comes back.
+function longTextWindow(modal) {
+  if (!modal.matches('.compile-dialog,.signals-dialog,.project-ai-dialog,.report-problem,.equation-dialog,.statistics-dialog,.text-report,.import-report,.print-preview,.history-dialog,.snap-manager') &&
+      !modal.querySelector('textarea[rows]:not([rows="1"]):not([rows="2"]),pre,.cd-preview')) return;
+  if (modal.querySelector(':scope > .text-grow')) return;
+  modal.classList.add('long-text-window');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'text-grow';
+  button.textContent = '⛶';
+  button.title = uiLocale().startsWith('en') ? 'Expand / restore' : 'Extinde / restrânge';
+  button.setAttribute('aria-label', button.title);
+  button.onmousedown = e => e.preventDefault();
+  button.onclick = e => {
+    e.stopPropagation();
+    button.setAttribute('aria-pressed',String(modal.classList.toggle('text-expanded')));
+  };
+  modal.appendChild(button);
+}
+
 export function ensureCloseX(modal) {
   if (!modal.classList.contains('modal') || modal.dataset.noCloseX || modal.querySelector(':scope > .modal-x')) return;
   const btn = document.createElement('button');
@@ -112,7 +131,7 @@ export default function DialogA11y() {
     const scan = () => {
       restoreInert();
       const added = [];
-      for (const modal of document.querySelectorAll('.modal-backdrop > .modal')) ensureCloseX(modal);
+      for (const modal of document.querySelectorAll('.modal-backdrop > .modal')) { ensureCloseX(modal); longTextWindow(modal); }
       for (const modal of document.querySelectorAll('.modal-backdrop > .modal, .help-backdrop > .help-window')) {
         if (open.has(modal)) continue;
         decorateDialog(modal);
@@ -157,7 +176,7 @@ export default function DialogA11y() {
         const inside = modal.contains(document.activeElement);
         if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
-      } else if (e.key === 'Escape') { e.preventDefault(); closeDialog(modal); }
+      } else if (e.key === 'Escape') { e.preventDefault(); if (modal.classList.contains('text-expanded')) { modal.classList.remove('text-expanded'); modal.querySelector('.text-grow')?.setAttribute('aria-pressed','false'); } else closeDialog(modal); }
     };
     const mo = new MutationObserver(scan);
     mo.observe(document.body, { childList: true, subtree: true });

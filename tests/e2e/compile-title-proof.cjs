@@ -7,7 +7,8 @@ const store = require('../../lib/store.cjs');
 const ROOT = path.join(__dirname, '../..');
 
 (async () => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pneuma-proof-'));
+  console.log('Starting isolated Compile proof');
+  const temp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'pneuma-proof-')));
   const dir = path.join(temp, 'Proof.scribner');
   const project = store.createProject(dir, 'Export proof');
   const doc = project.tree[0].children.find(n => n.type === 'text') || store.newNode('text', 'Current heading');
@@ -66,5 +67,8 @@ const ROOT = path.join(__dirname, '../..');
     await dlg.waitFor({ state: 'hidden' });
     await page.locator('.pane .ProseMirror').first().waitFor();
     console.log('Electron Compile: proof, stale-option invalidation, navigation and no fixture writes verified.');
-  } finally { await app.close(); }
+  } finally {
+    await app.evaluate(({app})=>{setTimeout(()=>app.exit(0),500);}).catch(()=>{});
+    await app.close().catch(()=>{});
+  }
 })().catch(err => { console.error(err); process.exitCode = 1; });

@@ -56,3 +56,14 @@ describe('countChanges + context', () => {
     expect(ctx.trail).toBe('');
   });
 });
+
+it('keeps additions, deletions and repeated tokens aligned with the selected changes',()=>{
+  const text='Ana vede azi. Ana vede azi.';
+  const after='Ana chiar vede azi. Ana vede.';
+  const {changes}=diffSegments(text,after);
+  expect(changes).toHaveLength(2);
+  expect(applySubset(text,after,new Set([0]))).toBe('Ana chiar vede azi. Ana vede azi.');
+  expect(applySubset(text,after,new Set([1]))).toBe('Ana vede azi. Ana vede.');
+  expect(applySubset(text,after,new Set())).toBe(text);
+  expect(changes[1].start).toBeGreaterThan(text.indexOf('azi'));
+});

@@ -1,10 +1,10 @@
 // Pure helpers for the AI panels: before/after diff, per-session result history,
 // what each action does with its result, clickable citations in research answers.
-import { diffWords } from 'diff';
+import { diffWordsWithSpace } from 'diff';
 
 /** Word diff of two plain texts: [{ value, added?, removed? }]. */
 export function diffParts(before, after) {
-  return diffWords(String(before || ''), String(after || '')).map((p) => ({ value: p.value, added: Boolean(p.added), removed: Boolean(p.removed) }));
+  return diffWordsWithSpace(String(before || ''), String(after || '')).map((p) => ({ value: p.value, added: Boolean(p.added), removed: Boolean(p.removed) }));
 }
 
 /** True when the diff contains no change at all. */
