@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   chooseBackupDir: () => call('settings:chooseBackupDir'),
   openBackupFolder: (dir) => call('settings:openBackupFolder', dir),
   listTemplates: () => call('templates:list'),
-  newProject: (title, templateId) => call('project:new', title, templateId),
+  newProject: (title, templateId, format) => call('project:new', title, templateId, format),
   openProject: (dir) => call('project:open', dir),
   instanceInfo: () => call('app:instanceInfo'),
   changelog: () => call('app:changelog'),
@@ -77,6 +77,19 @@ contextBridge.exposeInMainWorld('api', {
   importScriv: () => call('import:scriv'),
   importFile: (mode, separator, opts) => call('import:file', mode, separator, opts),
   readMedia: (dir, file) => call('media:read', dir, file),
+  liveControl: (dir, opts) => call('live:control', dir, opts),
+  liveReply: (dir, response) => call('live:reply', dir, response),
+  liveCommit: (dir, proposal) => call('live:commit', dir, proposal),
+  onLiveRequest: (fn) => {
+    const listener = (_e, value) => fn(value);
+    ipcRenderer.on('live:request', listener);
+    return () => ipcRenderer.removeListener('live:request', listener);
+  },
+  onLiveState: (fn) => {
+    const listener = (_e, value) => fn(value);
+    ipcRenderer.on('live:state', listener);
+    return () => ipcRenderer.removeListener('live:state', listener);
+  },
   mcpInfo: (dir) => call('mcp:info', dir),
   readStylesFromProject: () => call('styles:readFromProject'),
   addMediaFiles: (dir) => call('media:add', dir),
@@ -124,6 +137,7 @@ contextBridge.exposeInMainWorld('api', {
   watchProject: (dir) => call('project:watch', dir),
   // Re-read project.json after an external change (no backup / recent-list side effects).
   reloadProject: (dir) => call('project:reload', dir),
+  adaptiveAudit: (dir, op, options) => call('audit:adaptive', dir, op, options),
   syncConflicts: (dir) => call('project:syncConflicts', dir),
   onProjectChanged: (fn) => {
     const listener = (_e, info) => fn(info);
@@ -185,7 +199,7 @@ contextBridge.exposeInMainWorld('api', {
   deleteTemplate: (id) => call('io:deleteTemplate', id),
   exportTemplate: (id) => call('io:exportTemplate', id),
   importTemplate: () => call('io:importTemplate'),
-  newFromTemplate: (title, templateId) => call('io:newFromTemplate', title, templateId),
+  newFromTemplate: (title, templateId, format) => call('io:newFromTemplate', title, templateId, format),
   importText: (mode, separator, opts) => call('io:importText', mode, separator, opts),
   importWebPage: (url, dir, opts) => call('io:importWebPage', url, dir, opts),
   getPageSetup: (project) => call('io:getPageSetup', project),

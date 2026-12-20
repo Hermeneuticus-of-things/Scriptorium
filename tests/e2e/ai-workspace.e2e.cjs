@@ -11,16 +11,16 @@ const createHarness = require('./full-app-harness.cjs');
   const enableAi = async () => H.settingsFixture({ aiEnabled: true, aiProvider: 'ollama' });
   const openWindow = async () => {
     await H.command('irep');
-    await H.p.waitForSelector('.ai-workspace, .side-ai', { timeout: 10000 });
+    await H.p.waitForSelector('.ai-float, .side-ai', { timeout: 10000 });
     // aiPanelMode persistă în starea UI salvată: dacă asistentul a apărut andocat, îl desandochiem.
     if (await sideUp().count()) {
-      await sideUp().getByRole('button', { name: 'Deschide ca fereastră' }).click();
-      await H.p.waitForSelector('.ai-workspace', { timeout: 8000 });
+      await sideUp().getByRole('button', { name: /Deschide ca panou flotant/ }).click();
+      await H.p.waitForSelector('.ai-float', { timeout: 8000 });
     }
     // I-REP deschide pe tab-ul Editorial: trecem pe „Asistent" pentru contextul cărții.
-    await H.p.getByRole('tab', { name: 'Asistent', exact: true }).click().catch(() => {});
+    await H.p.getByRole('tab', { name: 'Asistent', exact: true }).click();
   };
-  const windowUp = () => H.p.locator('.ai-workspace');
+  const windowUp = () => H.p.locator('.ai-float');
   const sideUp = () => H.p.locator('.ai-window .side-ai');
   const openContextFor = async (id) => {
     await H.row(id).click({ button: 'right' });
@@ -53,7 +53,7 @@ const createHarness = require('./full-app-harness.cjs');
     act: async () => {
       await windowUp().getByRole('button', { name: 'Fixează în panoul lateral' }).click();
       await H.wait(() => sideUp().isVisible(), 8000);
-      await sideUp().getByRole('button', { name: 'Deschide ca fereastră' }).click();
+      await sideUp().getByRole('button', { name: /Deschide ca panou flotant/ }).click();
       await H.wait(() => windowUp().isVisible(), 8000);
     },
     verify: async () => {
@@ -79,8 +79,8 @@ const createHarness = require('./full-app-harness.cjs');
       H.assert(text.includes('Capitolul:'), 'Chapter scope label missing');
       H.assert(text.includes('sub-documentele'), 'Container note missing');
       const selects = s.locator('.ai-taskbar select');
-      H.assert((await selects.count()) === 1, 'Scope selector should be hidden on container scope');
-      H.assert((await s.locator('.ai-taskbar select option[value="proofread"]').count()) === 0, 'Replace actions must be hidden on container scope');
+      H.assert((await selects.count()) === 0, 'Scope selector should be hidden on container scope');
+      H.assert((await s.locator('[data-ai-action="proofread"],[data-ai-action="revise"],[data-ai-action="continue"]').count()) === 0, 'Replace actions must be hidden on container scope');
     },
   });
 

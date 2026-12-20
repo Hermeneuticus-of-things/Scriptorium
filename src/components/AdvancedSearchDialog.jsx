@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { searchProject, parseQuery, buildTerms } from '../lib/projectSearch.js';
+import { searchProject, parseProjectQuery, buildTerms } from '../lib/projectSearch.js';
 import { listKeywords } from '../lib/collections.js';
 import { flatten } from '../lib/tree.js';
 import { t as tr } from '../lib/i18n.js';
@@ -88,7 +88,7 @@ export default function AdvancedSearchDialog({ project, docs, readNotes, onOpen,
     }),
     [query, opts, fields, filters, sortCfg, selectionIds, affectSnapshots]
   );
-  const parsed = useMemo(() => parseQuery(criteria), [criteria]);
+  const parsed = useMemo(() => parseProjectQuery(criteria), [criteria]);
   const terms = useMemo(() => buildTerms(criteria), [criteria]);
   const invalid = Boolean(query) && (parsed === null || terms === null || terms.some((t) => !t));
   const results = useMemo(() => searchProject(project, docs, notesById, criteria), [project, docs, notesById, criteria]);
@@ -162,7 +162,7 @@ export default function AdvancedSearchDialog({ project, docs, readNotes, onOpen,
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal wide" role="dialog" aria-label={tr('ui.advancedSearchDialog.cautare_avansata')} onClick={(e) => e.stopPropagation()}>
+      <div className="modal wide text-report" role="dialog" aria-label={tr('ui.advancedSearchDialog.cautare_avansata')} onClick={(e) => e.stopPropagation()}>
         <style>{CSS}</style>
         <h2>{tr('ui.advancedSearchDialog.cautare_avansata_in_proiect')}</h2>
         <div className="row">

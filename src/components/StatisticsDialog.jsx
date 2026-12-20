@@ -1,26 +1,31 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import AdaptiveAudit from './AdaptiveAudit.jsx';
 import { sortFrequency, frequencyCsv, quickTextStats } from '../lib/smallWindows.js';
 import { posDistribution } from '../lib/panelsExtra.js';
 import { guessLang } from '../lib/pos.js';
-import { projectStats, projectText, wordFrequency, sentenceLengths, readability } from '../lib/stats.js';
+import { countText, summarizeCounts, projectStats, projectText, wordFrequency, sentenceLengths, readability } from '../lib/stats.js';
 import { t, uiLocale } from '../lib/i18n.js';
 import './StatisticsDialog.css';
 
+const local = (ro,en) => uiLocale().startsWith('en') ? en : ro;
 const SCOPES = () => ([
+  ['passage', local('Text selectat','Selected text')],
+  ['document', local('Document curent','Current document')],
   ['draft', t('ui.stats.manuscris')],
   ['compile', t('ui.statisticsDialog.doar_ce_intra_in_compile')],
   ['all', t('ui.advancedSearchDialog.tot_proiectul')],
-  ['selection', t('ui.statisticsDialog.selectia')],
+  ['selection', local('Documente selectate în Binder','Selected Binder documents')],
 ]);
 
 const fmt = (n) => Number(n || 0).toLocaleString(uiLocale());
 
-// P10: one Proiect entry (Statistici…). onLiveText opens the live selection window (TextStatsPanel) and closes the dialog.
-export default function StatisticsDialog({ project, docs, selectionIds, onClose, onLiveText, initialTab = 'project' }) {
-  const [mainTab, setMainTab] = useState('stats');
+// One Tools entry (Statistici…). onLiveText opens the live selection window (TextStatsPanel) and closes the dialog.
+export default function StatisticsDialog({ passage = '', currentId, calibration, project, docs, selectionIds, onClose, onLiveText, initialTab = 'project' }) {
   const [textOpen, setTextOpen] = useState(initialTab !== 'project');
   const [tab, setTab] = useState(initialTab);
-  const [scope, setScope] = useState('draft');
+  const [scope, setScope] = useState(passage ? 'passage' : currentId && docs[currentId]!=null ? 'document' : 'draft');
+  const [pace, setPace] = useState(230);
+  const minutes = words => Math.ceil(words/pace);
   const [minLength, setMinLength] = useState(4);
   const [withStopwords, setWithStopwords] = useState(false);
   const [freqSort, setFreqSort] = useState({ key: 'count', dir: 'desc' });
@@ -28,17 +33,17 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
   const hasSelection = Boolean(selectionIds && selectionIds.length);
 
   const opts = useMemo(
-    () => (scope === 'selection' ? { scope: 'all', selectionIds: hasSelection ? selectionIds : ['__none__'] } : { scope }),
-    [scope, selectionIds, hasSelection],
+    () => scope === 'document' ? {scope:'all',selectionIds:[currentId]} : (scope === 'selection' ? { scope: 'all', selectionIds: hasSelection ? selectionIds : ['__none__'] } : { scope }),
+    [scope, selectionIds, hasSelection,currentId],
   );
-  const stats = useMemo(() => projectStats(project, docs, opts), [project, docs, opts]);
+  const stats = useMemo(() => scope==='passage'?summarizeCounts(countText(passage)):projectStats(project, docs, opts), [project, docs, opts,scope,passage]);
   const manuscript = useMemo(() => projectStats(project, docs, { scope: 'draft' }), [project, docs]);
   const compiled = useMemo(() => projectStats(project, docs, { scope: 'compile' }), [project, docs]);
   const selStats = useMemo(
     () => (hasSelection ? projectStats(project, docs, { scope: 'all', selectionIds }) : null),
     [project, docs, selectionIds, hasSelection],
   );
-  const text = useMemo(() => (!textOpen || tab === 'project' ? '' : projectText(project, docs, opts)), [textOpen, tab, project, docs, opts]);
+  const text = useMemo(() => (!textOpen || tab === 'project' ? '' : scope==='passage'?passage:projectText(project, docs, opts)), [textOpen, tab, project, docs, opts,scope,passage]);
   const freq = useMemo(
     () => (tab === 'words' ? wordFrequency(text, { minLength: Math.max(1, Number(minLength) || 1), stopwords: withStopwords ? null : undefined }) : []),
     [tab, text, minLength, withStopwords],
@@ -63,29 +68,27 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal wide" role="dialog" aria-label={t('ui.statisticsDialog.statistici')} onClick={(e) => e.stopPropagation()}>
+      <div className="modal wide statistics-dialog" role="dialog" aria-label={t('ui.statisticsDialog.statistici')} onClick={(e) => e.stopPropagation()}>
         <h2>{t('ui.statisticsDialog.statistici')}</h2>
-        <div className="tabs" role="tablist">
-          {[['stats', t('ui.statisticsDialog.statistici')], ['options', t('ui.statisticsDialog.optiuni')]].map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={mainTab === k} className={mainTab === k ? 'on' : ''} onClick={() => setMainTab(k)}>{l}</button>
-          ))}
-        </div>
-
-        {mainTab === 'options' && (
+        <div className="stats-scope">
           <label>
             {t('ui.statisticsDialog.ce_se_numara')}
-            <select value={scope} onChange={(e) => setScope(e.target.value)}>
+            <select data-scope="" value={scope} onChange={(e) => setScope(e.target.value)}>
               {SCOPES().map(([k, l]) => (
-                <option key={k} value={k} disabled={k === 'selection' && !hasSelection}>{l}</option>
+                <option key={k} value={k} disabled={(k === 'selection' && !hasSelection)||(k==='passage'&&!passage)||(k==='document'&&docs[currentId]==null)}>{l}</option>
               ))}
             </select>
           </label>
-        )}
+          <label> {local('Cuvinte/min','Words/min')} <select data-pace="" value={pace} onChange={e=>setPace(Number(e.target.value))}>
+            {[120,180,230,300].map(n=><option key={n}>{n}</option>)}
+          </select></label>
+          <p data-duration="">{fmt(stats.words)} {stats.words===1?local('cuvânt','word'):local('cuvinte','words')} · ≈ {Math.ceil(stats.words*60/pace)} s</p>
+          <small>{scope==='passage'?local('Text selectat în editor','Selected editor text'):local('Corpul textului, fără titlurile din Binder și notele separate.','Body text excluding Binder titles and separate notes.')}</small>
+        </div>
 
-        {mainTab === 'stats' && (
-        <>
+
         <div className="stats-compare">
-          {[[t('ui.stats.manuscris'), manuscript, 'manuscript'], [t('ui.statisticsDialog.manuscris_compilat'), compiled, 'compiled'], [t('ui.statisticsDialog.selectie'), selStats, 'selection']].map(([title, st, k]) => (
+          {[[t('ui.stats.manuscris'), manuscript, 'manuscript'], [t('ui.statisticsDialog.manuscris_compilat'), compiled, 'compiled'], [local('Selecție Binder','Binder selection'), selStats, 'selection']].map(([title, st, k]) => (
             <section key={k} aria-label={title} data-stats={k}>
               <h3>{title}</h3>
               {st ? (
@@ -94,7 +97,7 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
                   <dt>{fmt(st.chars)}</dt><dd>{t('ui.statisticsDialog.caractere_cu_spatii')}</dd>
                   <dt>~{fmt(Math.round((st.words || 0) / 250))}</dt><dd>{t('ui.statisticsDialog.pagini_tiparite')}</dd>
                   <dt>~{fmt(Math.round((st.words || 0) / 300))}</dt><dd>{t('ui.statisticsDialog.pagini_carte_aprox')}</dd>
-                  <dt>~{fmt(st.readingMinutes)}</dt><dd>{t('ui.statisticsDialog.minute_de_lectura')}</dd>
+                  <dt>~{fmt(minutes(st.words))}</dt><dd>{t('ui.statisticsDialog.minute_de_lectura')}</dd>
                 </dl>
               ) : (
                 <p className="muted">{t('ui.statisticsDialog.nicio_selectie')}</p>
@@ -125,7 +128,7 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
             <div><strong>{fmt(stats.documents)}</strong><span>{t('ui.advancedSearchDialog.documente')}</span></div>
             <div><strong>{fmt(stats.pagesPaperback)}</strong><span>{t('ui.statisticsDialog.pagini_carte_300_cuvinte_pagina')}</span></div>
             <div><strong>{fmt(stats.pagesPrinted)}</strong><span>{t('ui.statisticsDialog.pagini_standard_1800_caractere')}</span></div>
-            <div><strong>{fmt(stats.readingMinutes)}</strong><span>{t('ui.statisticsDialog.minute_de_lectura')}</span></div>
+            <div><strong>{fmt(minutes(stats.words))}</strong><span>{t('ui.statisticsDialog.minute_de_lectura')}</span></div>
           </div>
         )}
 
@@ -212,6 +215,7 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
 
         {tab === 'pos' && (
           <>
+            <p>{local('Estimare locală RO/EN pe baza lexicului, sufixelor și contextului. Formele ambigue pot fi clasificate greșit.','Local RO/EN estimates from vocabulary, suffixes and context. Ambiguous forms may be misclassified.')}</p>
             {pos.length === 0 ? (
               <p className="muted">{t('ui.statisticsDialog.nu_exista_text_in_domeniul')}</p>
             ) : (
@@ -236,10 +240,8 @@ export default function StatisticsDialog({ project, docs, selectionIds, onClose,
           </>
           )}
         </details>
-        </>
-        )}
-
         <div className="actions">
+          <AdaptiveAudit calibration={calibration} />
           {onLiveText && <button className="stats-live-text" title={t('ui.stats.live_hint')} onClick={onLiveText}>{t('ui.stats.live_open')}</button>}
           <button className="primary" onClick={onClose}>{t('btn.close')}</button>
         </div>

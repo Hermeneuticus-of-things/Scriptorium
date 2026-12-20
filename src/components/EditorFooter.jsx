@@ -5,7 +5,7 @@ import { t as tr, uiLocale } from '../lib/i18n.js';
 // target (a small popover to set it, with a progress bar). Props: node, words, chars, zoom,
 // onZoom(z), onPatch(patch) (null = read-only).
 // selectedWords > 0 (words in the editor's selection) shows "Words: 37 of 1,234".
-export default function EditorFooter({ node, words = 0, selectedWords = 0, chars = 0, zoom = 100, onZoom, onPatch }) {
+export default function EditorFooter({ node, words = 0, selectedWords = 0, onStatistics, chars = 0, zoom = 100, onZoom, onPatch }) {
   const [open, setOpen] = useState(false);
   if (!node) return null;
   const unit = node.targetType === 'Characters' ? 'Characters' : 'Words';
@@ -23,6 +23,9 @@ export default function EditorFooter({ node, words = 0, selectedWords = 0, chars
       <span className="footer-words">
         {tr('ui.footer.cuvinte')}: {selectedWords > 0 ? tr('ui.footer.x_din_y', { x: fmt(selectedWords), y: fmt(words) }) : fmt(words)}
       </span>
+      {onStatistics && <button className="link footer-stats" onMouseDown={e=>e.preventDefault()} onClick={onStatistics} aria-label={tr('cmd.stats')} title={tr('cmd.stats')}>
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18"><path stroke="currentColor" strokeWidth="2" d="M3 15V9M9 15V3M15 15V6"/></svg>
+      </button>}
       <span>{tr('ui.footer.caractere')}: {fmt(chars)}</span>
       <span className="spacer" />
       <span className="footer-target">

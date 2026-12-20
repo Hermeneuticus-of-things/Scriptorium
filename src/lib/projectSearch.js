@@ -15,7 +15,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // match somewhere); 'any' -> one alternation; 'exact' or regex -> whole query;
 // 'startsWith'/'endsWith' (aplicația de referință §11.2.1) -> the query anchored at a word edge.
 // Plain any/all path (no special syntax) — kept for callers that want the raw terms;
-// searchProject itself goes through parseQuery, which adds quotes/exclusions/wildcard.
+// searchProject itself goes through parseProjectQuery, which adds quotes/exclusions/wildcard.
 export function buildTerms(criteria) {
   const { query, regex, caseSensitive, wholeWord } = criteria;
   const operator = criteria.operator || 'any';
@@ -99,7 +99,7 @@ function parseDateToken(field, value) {
  * 'any', AND in 'all'), excluded regexes (must not match), the universal wildcard,
  * and date conditions (all must pass). null on an invalid user regex.
  */
-export function parseQuery(criteria) {
+export function parseProjectQuery(criteria) {
   const { query, regex } = criteria;
   const operator = criteria.operator || 'any';
   if (regex || operator === 'exact' || operator === 'startsWith' || operator === 'endsWith') {
@@ -265,7 +265,7 @@ const hasFilter = (c) => Boolean(c.labels?.length || c.statuses?.length || c.key
  * together meaning no compile restriction.
  */
 export function searchProject(project, docs, notesById, criteria = {}) {
-  const parsed = parseQuery(criteria);
+  const parsed = parseProjectQuery(criteria);
   if (parsed === null) return []; // invalid regex
   const fields = criteria.fields?.length ? criteria.fields : ALL_FIELDS;
   const emptyQuery =
@@ -441,3 +441,6 @@ export function replaceInFields(node, docHtml, notesHtml, re, replacement, field
 export function replaceSnapshotHtml(html, re, replacement) {
   return replaceInHtml(html, re, replacement);
 }
+
+// Public compatibility for existing integrations.
+export { parseProjectQuery as parseQuery };

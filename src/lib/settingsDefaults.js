@@ -18,7 +18,7 @@ export const LOOK_DEFAULTS = {
   scriptColors: {},
   nameLists: [], // Tools > Name generator custom lists (door: Unelte > Generator de nume)
   // Inspector, scrivenings, annotations margin
-  inspNotesFont: '', inspNotesBg: '', inspSynopsisFont: '',
+  inspNotesFont: '', inspNotesBg: '', inspSynopsisFont: '', inspFontSize: 14, inspTextColor: '',
   scrivTitleFont: '', scrivSepColor: '', scrivSepStyle: 'dashed',
   annotFont: '', annotSize: 0,
   // Toolbar
@@ -65,6 +65,8 @@ export function normalizeLook(p) {
   const out = { ...p };
   out.curLineOpacity = clampNum(p.curLineOpacity, 5, 100, 35);
   out.typewriterPos = clampNum(p.typewriterPos, 10, 90, 50);
+  out.inspFontSize = Math.round(clampNum(p.inspFontSize, 11, 24, 14));
+  out.inspTextColor = /^#[0-9a-f]{6}$/i.test(p.inspTextColor) ? p.inspTextColor : '';
   out.annotSize = clampNum(p.annotSize, 0, 30, 0);
   out.compBarDelay = clampNum(p.compBarDelay, 0, 5000, 0);
   out.compZoom = Number(p.compZoom) ? clampNum(p.compZoom, 50, 300, 100) : 0;
@@ -198,7 +200,7 @@ export function applySettingsCss(settings, root = typeof document !== 'undefined
   applyLookCss(s, root);
 }
 
-const FONT_KEYS = { binderFont: '--binder-font', cardTitleFont: '--card-title-font', cardSynopsisFont: '--card-synopsis-font', outTitleFont: '--out-title-font', outSynopsisFont: '--out-synopsis-font', inspNotesFont: '--insp-notes-font', inspSynopsisFont: '--insp-synopsis-font', scrivTitleFont: '--scriv-title-font', annotFont: '--annot-font' };
+const FONT_KEYS = { binderFont: '--binder-font', cardTitleFont: '--card-title-font', cardSynopsisFont: '--card-synopsis-font', outTitleFont: '--out-title-font', outSynopsisFont: '--out-synopsis-font', scrivTitleFont: '--scriv-title-font', annotFont: '--annot-font' };
 const COLOR_KEYS = {
   edBg: '--ed-bg', edText: '--ed-text', edSel: '--ed-sel', edCaret: '--ed-caret', pageViewPaper: '--pv-paper', pageViewSurround: '--pv-surround',
   curLineColor: '--cur-line-color', linkInternal: '--link-internal', linkExternal: '--link-external', keepFormatColor: '--keep-format-color', searchHitColor: '--search-hit-color',
@@ -220,6 +222,10 @@ export function applyLookCss(settings, root) {
   const tw = clampNum(s.typewriterPos, 10, 90, 50);
   vars['--tw-top'] = `${Math.max(tw, 30)}vh`;
   vars['--tw-bottom'] = `${Math.max(100 - tw, 50)}vh`;
+  // Keep the existing notes font key so saved themes retain their preferred face.
+  vars['--insp-font'] = s.inspNotesFont || s.inspSynopsisFont || '';
+  vars['--insp-size'] = Math.round(clampNum(s.inspFontSize, 11, 24, 14)) + 'px';
+  vars['--insp-text'] = /^#[0-9a-f]{6}$/i.test(s.inspTextColor) ? s.inspTextColor : '';
   vars['--annot-size'] = Number(s.annotSize) ? `${Number(s.annotSize)}px` : '';
   vars['--cork-bg-image'] = s.corkBg === 'image' && s.corkBgImage ? `url("${s.corkBgImage}")` : '';
   vars['--comp-bar-delay'] = `${clampNum(s.compBarDelay, 0, 5000, 0)}ms`;

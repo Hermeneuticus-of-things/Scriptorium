@@ -1,12 +1,12 @@
 import {diffWordsWithSpace} from 'diff';
 import {closeHistory} from '@tiptap/pm/history';
 /** Apply textual corrections without replacing styled HTML/paragraph nodes. */
-export function applyTextProposal(editor,range,text) {
+export function proposalEdits(editor,range,text) {
  if(!editor||editor.isDestroyed||!editor.isEditable)throw new Error('AI_READ_ONLY');
  const state=editor.state,before=state.doc.textBetween(range.from,range.to,'\n\n');
  if(before!==range.before)throw new Error('AI_STALE_TARGET');
  text=String(text||'');
- if(text===before)return false;
+ if(text===before)return [];
  if(before.length>100000||text.length>100000)throw new Error('AI_SHORTER_RANGE');
  const pieces=diffWordsWithSpace(before,text);
  if(pieces.filter(x=>!x.added).map(x=>x.value).join('')!==before||pieces.filter(x=>!x.removed).map(x=>x.value).join('')!==text)throw new Error('AI_UNSAFE_STRUCTURE');
@@ -31,7 +31,12 @@ export function applyTextProposal(editor,range,text) {
   state.doc.nodesBetween(from,to,node=>{if(node.isInline&&node.isAtom&&!node.isText)throw new Error('AI_UNSAFE_STRUCTURE')});
   return {from,to,text:edit.text};
  });
- let tr=closeHistory(state.tr);
+ return mapped;
+}
+export function applyTextProposal(editor,range,text) {
+ const mapped=proposalEdits(editor,range,text);
+ if (!mapped.length) return false;
+ let tr=closeHistory(editor.state.tr);
  for(const edit of mapped.slice().reverse())tr=tr.insertText(edit.text,edit.from,edit.to);
  editor.view.dispatch(tr);
  return true;

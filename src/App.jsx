@@ -1,3 +1,4 @@
+import PanelHost from './components/PanelHost.jsx';
 import { titleRenamePatch, projectDocumentBody } from '../lib/documentTitle.mjs';
 import { isCommandApplicable } from './lib/commandApplicability.js';
 import { commandItem, commandGroup } from './lib/commands.js';
@@ -33,6 +34,7 @@ import UpdateDialog, { UpdateBanner } from './components/UpdateDialog.jsx';
 import AboutDialog from './components/AboutDialog.jsx';
 import GoToDialog from './components/GoToDialog.jsx';
 import ProjectSettingsDialog from './components/ProjectSettingsDialog.jsx';
+import { useCalibration } from './components/AdaptiveAudit.jsx';
 import StatisticsDialog from './components/StatisticsDialog.jsx';
 import TargetsDialog from './components/TargetsDialog.jsx';
 import CollectionsBar, { SEARCH_RESULTS_TAB } from './components/CollectionsBar.jsx';
@@ -70,6 +72,7 @@ import ReportProblemDialog from './components/ReportProblemDialog.jsx';
 import { errorKey, noteAction, onMemoryError } from './lib/reportProblem.js';
 import ResearchPanel from './components/ResearchPanel.jsx';
 import AiJobBar from './components/AiJobBar.jsx';
+import LiveEditor from './components/LiveEditor.jsx';
 import McpConnectDialog from './components/McpConnectDialog.jsx';
 import ProjectAiSettingsDialog from './components/ProjectAiSettingsDialog.jsx';
 import { buildMenuLayout, nativeMenuSpec, fileMenuAction, fileProjectItems, AI_ONLY_COMMANDS } from './lib/menuLayout.js';
@@ -141,7 +144,7 @@ import {
 } from './lib/tree.js';
 import { listFixedPhrases } from './lib/fixedPhrases.js';
 import { nextTarget, applyFocus } from './lib/focusNav.js';
-import { startDrag, startResize, snapRect, snapZone, defaultRect } from './lib/floatWindow.js';
+import { startDrag, startResize as resizeFloatingPanel, snapRect, snapZone, defaultRect } from './lib/floatWindow.js';
 import { importDestination } from './lib/importFolder.js';
 import { listTemplates, cloneFromTemplate, templateTargetParent } from './lib/documentTemplates.js';
 import { autoSynopsis, lookupUrl } from './lib/textTools.js';
@@ -287,6 +290,7 @@ export default function App({ api: apiProp }) {
     if (settings) applySettingsCss(settings);
   }, [settings]);
   const [dir, setDir] = useState(null);
+  const calibration = useCalibration(dir);
   const [project, setProject] = useState(null);
   const [docsState, setDocs] = useState({}); // id -> html cache (main text)
   const [reviewPanel, setReviewPanel] = useState(null);
@@ -421,6 +425,7 @@ export default function App({ api: apiProp }) {
   }, [api]);
   const [view, setView] = useState('editor');
   const [showInspector, setShowInspector] = useState(true);
+  const [aiAway, setAiAway] = useState(false);
   const [showAi, setShowAi] = useState(false);
   const [aiPanelMode, setAiPanelMode] = useState(true); // true=andocat (coloană), false=flotant
   const [aiFloat, setAiFloat] = useState(null); // {x,y,w,h} pentru modul flotant
@@ -428,7 +433,7 @@ export default function App({ api: apiProp }) {
   // Panou AI flotant pe motorul unitar (lib/floatWindow.js): drag de antet, resize din colț,
   // previzualizare de andocare magnetică pe margini + comiterea dreptunghiului andocat.
   useEffect(() => {
-    if (aiPanelMode || !showAi) return;
+    if (aiAway || aiPanelMode || !showAi) return;
     const el = aiFloatRef.current || document.querySelector('.ai-float');
     if (!el) return;
     const viewport = () => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight });
@@ -441,13 +446,13 @@ export default function App({ api: apiProp }) {
       onEnd: ({ rect: finalRect }) => { setAiFloat(finalRect); setAiDockPreview(null); },
       magnet: 90,
     });
-    const offResize = startResize({
+    const offResize = resizeFloatingPanel({
       grip: el.querySelector('.ai-float-resize'),
       viewport, rect,
       setRect: (r) => setAiFloat(r),
     });
     return () => { offDrag(); offResize(); };
-  }, [aiPanelMode, showAi, aiFloat]);
+  }, [aiPanelMode, showAi, aiFloat, aiAway]);
 
   // AI placement (ADL §4.2, directivă autor 2026-11-10): fereastră flotantă SAU panou lateral mare;
   // modul persistat în starea UI. aiScope = nivelul de lucru ales din meniul contextual.
@@ -798,7 +803,18 @@ export default function App({ api: apiProp }) {
   // decides which layer closes; when no surface handles it, the old behavior stands untouched.
   useEffect(() => {
     const host = document.getElementById('root') || document;
-    const onKey = (e) => { escapeThroughEngine(focusEngine, e); };
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) {
+        const expanded = e.target.closest?.('.modal.text-expanded');
+        if (expanded) {
+          e.preventDefault();
+          e.stopPropagation();
+          expanded.querySelector(':scope > .text-grow')?.click();
+          return;
+        }
+      }
+      escapeThroughEngine(focusEngine, e);
+    };
     host.addEventListener('keydown', onKey);
     return () => host.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1032,6 +1048,7 @@ export default function App({ api: apiProp }) {
     return undefined;
   }, [api, dir, charsOf]);
 
+  const writesInFlight = useRef(0);
   const flush = useCallback(async () => {
     for (const h of editorRefs.current.values()) h.flush?.();
     commitTyped();
@@ -1039,6 +1056,7 @@ export default function App({ api: apiProp }) {
     const items = [...pending.current.entries()];
     pending.current.clear();
     if (!items.length) return;
+    writesInFlight.current++;
     let i = 0;
     try {
       for (; i < items.length; i += 1) {
@@ -1064,7 +1082,7 @@ export default function App({ api: apiProp }) {
       saveQueue(dir, queueEntries());
       clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(() => flushRef.current?.(), RETRY_DELAY);
-    }
+    } finally { writesInFlight.current--; }
   }, [api, dir, report, recordHistory, commitTyped]);
 
   const flushRef = useRef(null);
@@ -1880,6 +1898,7 @@ export default function App({ api: apiProp }) {
   scratchToProjectRef.current = scratchToProject;
   useEffect(() => (api.onScratchReceive ? api.onScratchReceive((p) => scratchToProjectRef.current(p)) : undefined), [api]);
   // Quick text statistics: the editor's selection, or the whole current document.
+  const [statsPassage,setStatsPassage] = useState('');
   const textStatsSource = useCallback(() => {
     const ed = activeTipTap();
     if (!ed || ed.isDestroyed) return { text: '', selection: false };
@@ -2994,12 +3013,6 @@ export default function App({ api: apiProp }) {
           return;
         }
       }
-      // Filter bar (aplicația de referință §11.4): Ctrl+F has no default command key, so it is
-      // handled here, only while a corkboard or outliner is the active view.
-      if (combo === 'Ctrl+F' && (view === 'corkboard' || view === 'outline')) {
-        e.preventDefault();
-        setViewFilter((f) => ({ ...f, open: true }));
-      }
     };
     // Ctrl+Shift app shortcuts typed in the editor run before the editor sees the key, so it does
     // not also apply its own formatting on the same keys (Ctrl+Shift+E centring, +S strike…).
@@ -3048,11 +3061,11 @@ export default function App({ api: apiProp }) {
   const startResize = (which) => (e) => {
     e.preventDefault();
     const startX = e.clientX;
-    const start = widths[which];
+    const start = widths[which] ?? 380;
     const move = (ev) => {
       const dx = ev.clientX - startX;
       const w = which === 'binder' ? start + dx : start - dx;
-      setWidths((ws) => ({ ...ws, [which]: Math.max(180, Math.min(600, w)) }));
+      setWidths((ws) => ({ ...ws, [which]: Math.max(180, Math.min(which==='ai' ? window.innerWidth*0.75 : 600, w)) }));
     };
     const up = () => {
       window.removeEventListener('mousemove', move);
@@ -3152,17 +3165,17 @@ export default function App({ api: apiProp }) {
     currentDir: dir,
     onOpen: () => switchProjectFromFile(() => api.openProject()),
     onRecent: target => switchProjectFromFile(() => api.openProject(target)),
-    onNew: () => switchProjectFromFile(async title => {
+    onNew: () => switchProjectFromFile(async ({title,format}) => {
       const preset = settings.defaultTemplate || 'novel';
       if (api.listAllTemplates && api.newFromTemplate) {
         const templates = await api.listAllTemplates();
         if (templates?.some(t => t.id === preset && t.user)) {
-          const result = await api.newFromTemplate(title, preset);
+          const result = await api.newFromTemplate(title, preset, format);
           return result ? api.openProject(result.dir) : null;
         }
       }
-      return api.newProject(title, preset);
-    }, async () => (await uiPrompt(tr('menu.fileNewProject'), ''))?.trim()),
+      return api.newProject(title, preset, format);
+    }, () => uiPrompt(tr('menu.fileNewProject'), '', {newBook:true})),
   });
   const openHomeProject = async result => {
     if (!result) return;
@@ -3603,7 +3616,12 @@ export default function App({ api: apiProp }) {
     : aiScope.level === 'selection' ? tr('ui.aiWorkspace.levelSelection')
     : tr('ui.aiWorkspace.levelSection', { title: aiNode?.title || '' });
   // AI din meniurile contextuale: panou andocat în pagină (nu fereastră) — ADL §4.3.
-  const openAiFor = (scope) => { setAiScope(scope); setShowAi(true); };
+  const openAiFor = (scope, {panel=false}={}) => {
+    if (panel && !aiAway) setAiPanelMode(true);
+    setAiScope(scope);
+    setShowEditorial(false);
+    setShowAi(true);
+  };
   // Props partajate: același asistent în fereastra flotantă ȘI în panoul lateral (un singur model).
   const aiPanelProps = {
     projectTitle: project.title,
@@ -3701,7 +3719,6 @@ export default function App({ api: apiProp }) {
   };
 
   const documentMenu = [
-    { label: tr('cmd.findDoc'), shortcut: 'Ctrl+F', action: () => (editorRefs.current.get(activeId.current) || editorRefs.current.get(selectedId))?.openFind() },
     { label: tr('cmd.splitTitle'), shortcut: 'Ctrl+Shift+K', action: () => splitDocument(true) },
     { label: tr('cmd.merge'), shortcut: 'Ctrl+Shift+M', action: mergeSelection },
     '-',
@@ -3739,7 +3756,9 @@ export default function App({ api: apiProp }) {
     ...(favorites.length ? [] : ['-', { label: tr('ui.app.niciun_favorit_bifeaza_favorit_in'), action: () => {}, disabled: true }]),
   ];
 
-  const openProjectStatistics = async (target = 'stats') => {
+  const openProjectStatistics = async () => {
+    const source = textStatsSource();
+    setStatsPassage(source.selection ? source.text : '');
     const currentDir = dir;
     try {
       const known = docsNow();
@@ -3753,7 +3772,7 @@ export default function App({ api: apiProp }) {
       }
       if (dirNowRef.current !== currentDir) return;
       if (Object.keys(loaded).length) setDocs(d => ({ ...loaded, ...d }));
-      setDialog(target);
+      setDialog('stats');
     } catch (e) {
       if (dirNowRef.current === currentDir) report(e);
     }
@@ -3802,7 +3821,7 @@ export default function App({ api: apiProp }) {
     ['file', 'backupNow', tr('cmd.backupNow'), () => flush().then(() => api.backupNow(dir)).then((f) => f && setToast(tr('ui.g4.backupFacut', { file: f }))).catch(report), !api.backupNow],
     ['file', 'backupTo', tr('cmd.backupTo'), () => flush().then(() => api.backupTo(dir)).then((f) => f && setToast(tr('ui.g4.backupFacut', { file: f }))).catch(report), !api.backupTo],
     ['file', 'closeProject', tr('cmd.closeProject'), closeProject],
-    ['edit', 'findDoc', tr('cmd.findDoc'), () => editorHandle()?.openFind()],
+    ['edit', 'findDoc', tr('cmd.findDoc'), () => (view==='corkboard'||view==='outline') ? setViewFilter(f=>({...f,open:true})) : editorHandle()?.openFind()],
     ['edit', 'findNext', tr('cmd.findNext'), () => { const h = editorHandle(); if (h && !h.findAgain(1)) h.openFind(); }],
     ['edit', 'findPrev', tr('cmd.findPrev'), () => { const h = editorHandle(); if (h && !h.findAgain(-1)) h.openFind(); }],
     ['edit', 'findUseSel', tr('cmd.findUseSel'), () => editorHandle()?.useSelectionForFind()],
@@ -3847,8 +3866,7 @@ export default function App({ api: apiProp }) {
     ['project', 'newFolder', tr('cmd.newFolder'), () => addItem('folder')],
     ['project', 'projectSettings', tr('cmd.projectSettings'), () => setDialog('projectSettings')],
     ['project', 'targets', tr('cmd.targets'), () => setFloats((f) => ({ ...f, targets: !f.targets }))],
-    ['project', 'stats', tr('cmd.stats'), () => openProjectStatistics()],
-    ['project', 'wordFrequency', tr('cmd.wordFrequency'), () => openProjectStatistics('wordFrequency')],
+    ['tools', 'stats', tr('cmd.stats'), () => openProjectStatistics()],
     // P10 2026-10-31 (owner X6): textStats unified into Statistici… — the live selection window opens from the dialog.
     ['project', 'keywords', tr('cmd.keywords'), () => setDialog('keywords')],
     ['project', 'history', tr('cmd.history'), async () => {
@@ -4120,7 +4138,9 @@ export default function App({ api: apiProp }) {
     setZoom: (z) => setZoom(z),
     curZoom: () => curZoom(),
   });
-  const menuLayout = buildMenuLayout(commands, {
+  // Selection lookups remain in the editor context menu and command palette.
+  const contextOnly = new Set(['findSel','researchSel','glossaryAdd','selDeepl','selGoogleTranslate','selLinguee','selIate','selWiktionary','selScholar']);
+  const menuLayout = buildMenuLayout(Object.fromEntries(Object.entries(commands).filter(([id])=>!contextOnly.has(id))), {
     extras: { file: fileProjectCommands, document: documentMenu, nav: navigateMenu, project: projectMenu, edit: edMenus.edit, insert: edMenus.insert, format: edMenus.format, view: edMenus.view, window: edMenus.window },
     after: { edit: [...edMenus.editAfter].filter(Boolean) },
     goto: { tree: project.tree, go: (id) => { go(id); setView('editor'); }, skip: (n) => n.root === 'trash' },
@@ -4527,6 +4547,7 @@ export default function App({ api: apiProp }) {
                 node={selected}
                 words={counts[selected.id] || 0}
                 selectedWords={selWords}
+                onStatistics={() => commandsRef.current.stats?.run()}
                 chars={statusChars}
                 zoom={paneZoom(editorView, 'main')}
                 onZoom={(z) => setZoom(z, 'main')}
@@ -4859,18 +4880,20 @@ export default function App({ api: apiProp }) {
 
         {/* Fereastra AI: container propriu, separat de coloana Inspectorului (directivă autor). Doar AI — reparațiile
             deterministe (fără AI) stau în Unelte › Reparații simple…. */}
-        {(showAi && aiEnabled && aiNode) && selected && !composition && aiPanelMode && (
+        {(showAi && aiEnabled && aiNode) && selected && !composition && (
           <>
-            <div className="resizer" onMouseDown={startResize('ai')} role="separator" aria-label={tr('ui.app.latime_fereastra_ai')} />
-            <div className="ai-window" data-focus-pane="ai" tabIndex={-1} style={{ width: widths.ai || 380 }}>
+            {aiPanelMode && !aiAway && <div className="resizer" onMouseDown={startResize('ai')} role="separator" aria-label={tr('ui.app.latime_fereastra_ai')} />}
+            <div ref={aiFloatRef} className={aiAway?'ai-away':aiPanelMode?'ai-window':'ai-float'} data-focus-pane="ai" tabIndex={-1}
+              style={aiAway?{display:'none'}:aiPanelMode?{ width: widths.ai || 380 }:{ left: aiFloat?.x ?? 120, top: aiFloat?.y ?? 90, width: aiFloat?.w ?? 420, height: aiFloat?.h ?? 560 }}>
+              <PanelHost key={dir} name="ai" title={tr('ui.aiWorkspace.title')} onDetached={setAiAway}>
               <section className="side-ai" aria-label={tr('ui.aiWorkspace.title')}>
-                <div className="side-ai-head">
+                <div className={aiPanelMode?'side-ai-head':'side-ai-head ai-float-head'}>
                   <strong>{tr('ui.aiWorkspace.title')}</strong>
                   <div className="side-ai-actions">
-                    <button type="button" onClick={() => setAiPanelMode(false)} aria-label={tr('ui.aiWorkspace.float')} title={tr('ui.aiWorkspace.float')}>
+                    <button type="button" hidden={aiAway} onClick={() => setAiPanelMode(!aiPanelMode)} aria-label={tr(aiPanelMode?'ui.aiWorkspace.float':'ui.aiWorkspace.dock')} title={tr(aiPanelMode?'ui.aiWorkspace.float':'ui.aiWorkspace.dock')}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M8 4h11" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
                     </button>
-                    <button type="button" onClick={() => setShowAi(false)} aria-label={tr('btn.close')} title={tr('btn.close')}>
+                    <button type="button" hidden={aiAway} onClick={() => setShowAi(false)} aria-label={tr('btn.close')} title={tr('btn.close')}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
                     </button>
                   </div>
@@ -4903,64 +4926,16 @@ export default function App({ api: apiProp }) {
                 <AiPanel {...aiPanelProps} />
                 )}
               </section>
+              </PanelHost>
+              {!aiPanelMode && <div className="ai-float-resize" />}
             </div>
           </>
         )}
 
-        {/* Panoul AI FLOTANT (detașabil, directivă autor 23.11): trăgabil de antet, redimensionabil
-            din colț, cu andocare „magnetică" înapoi în colțul din dreapta (buton + snap lângă margine). */}
         {aiDockPreview && (() => { const pr = snapRect(aiDockPreview, { innerWidth: window.innerWidth, innerHeight: window.innerHeight }); return (
           <div className="ai-dock-preview" style={{ left: pr.x, top: pr.y, width: pr.w, height: pr.h }} aria-hidden="true" />
         ); })()}
-        {(showAi && aiEnabled && aiNode) && selected && !composition && !aiPanelMode && (
-          <div
-            ref={aiFloatRef}
-            className="ai-float"
-            data-focus-pane="ai"
-            tabIndex={-1}
-            style={{ left: aiFloat?.x ?? 120, top: aiFloat?.y ?? 90, width: aiFloat?.w ?? 420, height: aiFloat?.h ?? 560 }}
-          >
-            <div className="side-ai-head ai-float-head">
-              <strong>{tr('ui.aiWorkspace.title')}</strong>
-              <div className="side-ai-actions">
-                <button type="button" onClick={() => { setAiPanelMode(true); setAiFloat(null); }} aria-label={tr('ui.aiWorkspace.dock')} title={tr('ui.aiWorkspace.dock')}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="16" y="3" width="5" height="18" rx="1" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M4 5h9M4 12h9M4 19h9" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
-                </button>
-                <button type="button" onClick={() => setShowAi(false)} aria-label={tr('btn.close')} title={tr('btn.close')}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
-                </button>
-              </div>
-            </div>
-            {(showEditorial && editorialNode) ? (
-              <>
-                <div className="ai-ws-tabs" role="tablist" aria-label={tr('ui.aiWorkspace.spate')}>
-                  <button role="tab" aria-selected="false" onClick={() => setShowEditorial(false)}>{tr('ui.aiWorkspace.tabAsistent')}</button>
-                  <button role="tab" aria-selected="true" onClick={() => setShowEditorial(true)}>{tr('ui.aiWorkspace.tabEditorial')}</button>
-                </div>
-                <EditorialPanel
-                  project={project}
-                  dir={dir}
-                  aiEnabled={aiEnabled}
-                  key={'ed-float-' + editorialNode.id}
-                  api={api}
-                  hasKey={settings.hasApiKey}
-                  aiLabel={settings.aiLabel}
-                  aiModel={settings.aiModel}
-                  profile={profileFor(project)}
-                  node={editorialNode}
-                  html={docs[editorialNode.id] || ''}
-                  chapter={chapterDocs}
-                  editorialTabReq={editorialTabReq}
-                  onError={report}
-                  onClose={() => { setShowEditorial(false); setEditorialTabReq(null); }}
-                />
-              </>
-            ) : (
-              <AiPanel {...aiPanelProps} />
-            )}
-            <div className="ai-float-resize" />
-          </div>
-        )}
+
       </div>
 
       <DictationBar dict={dict} />
@@ -5146,7 +5121,17 @@ export default function App({ api: apiProp }) {
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === 'mcp' && api.mcpConnectInfo && <McpConnectDialog api={api} dir={dir} onClose={() => setDialog(null)} />}
+      {dir && project && api.onLiveRequest && <LiveEditor key={dir} api={api} dir={dir} project={project} selectedId={selectedId} view={view}
+        english={settings.language==='en'} editorRefs={editorRefs} saved={id=>diskDocs.current.get(id)}
+        dirty={id => Boolean(offline || conflict || queuedRef.current || writesInFlight.current ||
+          (id ? pending.current.has(id+'|docs') || typed.current.has(id) || authorBase.current.has(id) : hasUnsavedChanges()))}
+        apply={(id,html)=>{
+          if(dirNowRef.current!==dir)return;
+          diskDocs.current.set(id,html);
+          setEditorHtml(id,html);
+          setDocs(d=>({...d,[id]:html}));
+        }}/>}
+      {dialog === 'mcp' && api.mcpConnectInfo && <McpConnectDialog english={settings.language==='en'} api={api} dir={dir} onClose={() => setDialog(null)} />}
       {dialog === 'names' && <NameGeneratorDialog onClose={() => setDialog(null)} onInsert={(t) => activeHandle()?.replaceSelection(t)} customLists={settings.nameLists || []} onCustomLists={(nameLists) => { setSettings((s) => ({ ...s, nameLists })); api.setSettings({ nameLists }).catch(report); }} />}
       {showScratch && (
         <Scratchpad
@@ -5384,7 +5369,7 @@ export default function App({ api: apiProp }) {
           onClose={() => { setDialog(null); setPsTab(''); }}
         />
       )}
-      {(dialog === 'stats' || dialog === 'wordFrequency') && <StatisticsDialog initialTab={dialog === 'wordFrequency' ? 'words' : 'project'} project={project} docs={docs} selectionIds={[...selectedIds]} onClose={() => setDialog(null)} onLiveText={() => { setDialog(null); setFloats((f) => ({ ...f, ts: true })); }} />}
+      {dialog === 'stats' && <StatisticsDialog key={dir} calibration={calibration} passage={statsPassage} currentId={selectedId} project={project} docs={docs} selectionIds={[...selectedIds]} onClose={() => setDialog(null)} onLiveText={() => { setDialog(null); setFloats((f) => ({ ...f, ts: true })); }} />}
       {floats.targets && (
         <TargetsDialog
           project={project}

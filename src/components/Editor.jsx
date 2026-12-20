@@ -897,7 +897,12 @@ const Editor = forwardRef(function Editor(
             <button type="button" onClick={() => { editor.commands.undo(); setAiProposal(false); }}>{i18nT('ui.aiInline.reject')}</button>
           </div>
         )}
-        <EditorContent editor={editor} style={{ textAlign: scriptFormat ? undefined : (defaultFormatting?.align || undefined) }} className={`${scriptFormat ? `prose script-mode script-${scriptFormat}` : 'prose'}${view.lineNumbers && !compact ? ' with-line-numbers' : ''}`} />
+        <EditorContent editor={editor} style={scriptFormat ? undefined : {
+          textAlign:defaultFormatting?.align || undefined,
+          fontWeight:defaultFormatting?.weight || undefined,
+          '--editor-font':defaultFormatting?.font || undefined,
+          '--editor-font-size':defaultFormatting?.size ? defaultFormatting.size+'px' : undefined
+        }} className={`${scriptFormat ? `prose script-mode script-${scriptFormat}` : 'prose'}${view.lineNumbers && !compact ? ' with-line-numbers' : ''}`} />
       </div>
     </div>
   );

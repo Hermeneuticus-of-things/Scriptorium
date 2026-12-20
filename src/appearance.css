@@ -80,9 +80,7 @@
 :root[style*='--script-general'] .prose [data-script='general'] { color: var(--script-general); }
 
 /* ---- Inspector ---- */
-:root[style*='--insp-notes-font'] .inspector .notes .ProseMirror, :root[style*='--insp-notes-font'] .floating-inspector .notes { font-family: var(--insp-notes-font); }
 :root[style*='--insp-notes-bg'] .inspector .notes .ProseMirror, :root[style*='--insp-notes-bg'] .floating-inspector .notes .ProseMirror { background: var(--insp-notes-bg); }
-:root[style*='--insp-synopsis-font'] .inspector textarea[aria-label], :root[style*='--insp-synopsis-font'] .floating-inspector .fields > label textarea { font-family: var(--insp-synopsis-font); }
 
 /* ---- Linked documents (scrivenings) ---- */
 :root[style*='--scriv-title-font'] .scriv-section .doc-title, :root[style*='--scriv-title-font'] .scriv-head { font-family: var(--scriv-title-font); }
@@ -121,3 +119,29 @@
 :root[data-comp-insp]:not([data-comp-insp*='s']) .floating-inspector .fields > label:first-child { display: none; }
 :root[data-comp-insp]:not([data-comp-insp*='m']) .floating-inspector .fields > .row { display: none; }
 :root[data-comp-insp]:not([data-comp-insp*='n']) .floating-inspector .fi-notes { display: none; }
+
+/* A single display style even for pasted rich text. Never change stored marks. */
+:is(.inspector, .floating-inspector, .side .research-panel, .panel-desktop[data-panel="notes"]),
+:is(.inspector, .floating-inspector, .side .research-panel, .panel-desktop[data-panel="notes"]) :not(svg, svg *) {
+  font-family: var(--insp-font, system-ui, 'Segoe UI', sans-serif) !important;
+  font-size: var(--insp-size, 14px) !important;
+  color: var(--insp-text, var(--text)) !important;
+  line-height: 1.4;
+}
+:is(.inspector,.floating-inspector,.side .research-panel,.panel-desktop[data-panel="notes"]) :is(button,select,input:not([type=checkbox],[type=radio],[type=color],[type=range])) {
+  min-height: 1.65em;
+  max-width: 100%;
+}
+:is(.inspector,.floating-inspector,.side .research-panel) :is(.row,.seg,.panel-controls,.inspector-lockbar) {flex-wrap:wrap}
+:is(.inspector,.floating-inspector,.side .research-panel) :is(label,summary,button) {overflow-wrap:anywhere;white-space:normal}
+.insp-example {padding:12px;border:1px solid var(--line);border-radius:var(--radius);line-height:1.45}
+.insp-example > * {font-family:inherit;font-size:inherit;color:inherit}
+
+.settings-save-hint {flex:1 1 240px;min-width:0;line-height:1.35}
+.settings-dialog > .actions {flex-wrap:wrap}
+
+.new-book-format {margin-block:6px;max-height:38vh;overflow:auto}
+.new-book-format summary {cursor:pointer}
+.new-book-format .row {display:flex;flex-wrap:wrap;gap:8px;padding:8px 0}
+.new-book-format label {display:grid;gap:4px}
+.new-book-format p {margin:4px 0;padding:8px;background:var(--paper)}

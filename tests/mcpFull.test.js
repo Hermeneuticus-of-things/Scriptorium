@@ -93,6 +93,7 @@ const NEW_READ_TOOLS = (ctx) => ({
 // Every renderer API (electron/preload.cjs) is either reachable over MCP (tool name) or GUI-only
 // (reason). A new preload function makes this test fail until it is listed here.
 const PRELOAD_COVERAGE = {
+  adaptiveAudit: 'audit_run',
   compileTitleProof: 'inspect_compile',
   restoreReviewedPassage: 'gui: restores an exact passage after the reader confirms an on-screen comparison; the local reading baseline is not an MCP resource',
   onServicesChanged: 'gui:reactive service configuration notification, not a business operation',
@@ -135,6 +136,11 @@ const PRELOAD_COVERAGE = {
   importScriv: 'import_scriv',
   importFile: 'import_files',
   readMedia: 'gui: afișarea fișierelor media',
+  liveControl: 'gui: grant, revoke and approve in the owning window only',
+  liveCommit: 'gui: one-time authorized proposal from the owning editor',
+  liveReply: 'gui: editor response bound to a live request',
+  onLiveRequest: 'gui: receive requests for the active view',
+  onLiveState: 'gui: display pending changes and pause access',
   mcpInfo: 'gui: comanda de conectare MCP',
   readStylesFromProject: 'gui: import de stiluri din dialogul Stiluri',
   addMediaFiles: 'import_files',
@@ -399,6 +405,7 @@ describe('MCP integral: tool list and coverage', () => {
     expect(names).toEqual(expect.arrayContaining(expected));
     // No tool without a test entry here: a new tool must be classified as read or write.
     // The full isolation/read-only/disk protocol for these tools has its own stdio fixture.
+    expected.push('audit_profiles', 'audit_resolve', 'audit_run', 'audit_findings');
     expected.push('passage_document_revision', 'preview_exact_passage', 'apply_exact_passage', 'inspect_compile', 'correction_batch_revisions', 'preview_correction_batch', 'apply_correction_batch', 'preview_undo_correction_batch', 'undo_correction_batch', 'restore_incomplete_correction_batch');
     expect(names).toEqual(expect.arrayContaining(expected));
     expect(names.filter((n) => !expected.includes(n))).toEqual([]);

@@ -496,7 +496,7 @@ const flat = (nodes, out = []) => {
     // Configure only the isolated fixture, without a key or cloud call; unconfigured AI is hidden.
     await win.evaluate(() => window.api.setSettings({aiProvider:'ollama',aiBaseUrl:'http://127.0.0.1:11434',aiModel:'qwopus-iq4xs:latest'}));
     await sleep(350);
-    // AI menu: native and in-app; "Conectează la Claude (MCP)…" opens its dialog.
+    // AI menu: native and in-app; "Conexiuni MCP…" opens its dialog.
     // Recapture: cu AI invizibil când e oprit (directiva 22.11), meniul AI apare DOAR după
     // configurarea providerului — lista capturată mai sus e dinaintea fixture-ului.
     const menuLabelsAfterAi = await app.evaluate(({ Menu }) => {
@@ -518,8 +518,8 @@ const flat = (nodes, out = []) => {
     await win.keyboard.press('Control+a');
     check('native selection AI appears with actual selected text', Boolean(await waitFor(hasSelectionAi, 3000)));
 
-    const mcp = await menuClick('Conectează la Claude (MCP)…');
-    check('menu: MCP dialog opens', mcp === true && Boolean(await waitFor(() => win.locator('.modal[aria-label="Conectează la Claude (MCP)"]').count(), 3000)), String(mcp));
+    const mcp = await menuClick('Conexiuni MCP…');
+    check('menu: MCP dialog opens', mcp === true && Boolean(await waitFor(() => win.locator('.modal[aria-label="Conexiuni MCP"] .live-settings').count(), 3000)), String(mcp));
     await closeModal();
     // Keyboard shortcuts (renderer handler) on an editor document.
     await binderRow('Alfa').click();

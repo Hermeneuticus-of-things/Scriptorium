@@ -1,3 +1,4 @@
+import PanelHost from './PanelHost.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tabKeys } from '../lib/tabKeys.js';
 import { incomingLinks } from '../lib/backlinks.js';
@@ -170,8 +171,6 @@ export default function Inspector({ onPatchMulti = null,
   const annots = useMemo(() => parseAnnotations(shownHtml), [shownHtml]);
 
   const isRoot = Boolean(node.root);
-  const fmt = project.defaultFormatting || {};
-  const notesStyle = { fontFamily: fmt.notesFont || undefined, fontSize: fmt.notesSize ? `${fmt.notesSize}px` : undefined };
 
   return (
     <aside className={`inspector ${lockedId ? 'inspector-locked' : ''}`}>
@@ -315,7 +314,8 @@ export default function Inspector({ onPatchMulti = null,
             <button className={notesOf === 'doc' ? 'on' : ''} aria-pressed={notesOf === 'doc'} onClick={() => setNotesOf('doc')}>{tr('ui.inspector.note_document')}</button>
             <button className={notesOf === 'project' ? 'on' : ''} aria-pressed={notesOf === 'project'} onClick={() => setNotesOf('project')}>{tr('group.project')}</button>
           </div>
-          <div className="insp-notes-body" style={notesStyle}>
+          <PanelHost key={dir} name="notes" title={tr('ui.advancedSearchDialog.note')}>
+          <div className="insp-notes-body">
             {notesOf === 'doc' ? (
               <NotesLoader key="doc" api={api} dir={dir} id={node.id} onChange={onNotesChange} onError={onError} placeholder={tr('ui.inspector.note_pentru_acest_document')} />
             ) : onProjectNoteChange && onProjectNoteTabsChange && api ? (
@@ -332,6 +332,7 @@ export default function Inspector({ onPatchMulti = null,
               <NotesLoader key="project" api={api} dir={dir} id="project-notes" onChange={onProjectNotesChange} onError={onError} placeholder={tr('ui.inspector.note_pentru_tot_proiectul')} />
             )}
           </div>
+          </PanelHost>
         </div>
       )}
       {tab === 'bookmarks' && !isRoot && (

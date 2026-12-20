@@ -18,6 +18,7 @@ import { htmlToManuscript, lint, manuscriptToHtml, profileFor, reattach, summari
 import { styleCss, stylesOf } from '../src/lib/styles.js';
 import { projectNoteTabs } from '../src/lib/projectNotes.js';
 import { registerFullTools } from './fullTools.mjs';
+import { registerAudit } from './adaptiveAudit.mjs';
 import { registerCorrectionBatchTools } from './correctionBatch.mjs';
 import { registerExactPassageTools } from './exactPassage.mjs';
 import { diffParagraphs } from '../src/lib/authorText.js';
@@ -287,7 +288,7 @@ function anonymizer() {
   return anon;
 }
 
-function tool(name, description, shape, handler, { writes = false, global = false, handlerAudit = false, strictScope = false } = {}) {
+function tool(name, description, shape, handler, { writes = false, global = false, handlerAudit = false, strictScope = false, structured = false } = {}) {
   // Hints for the client's approval gates: reads run freely, changes ask, and the ones that remove
   // or overwrite text are marked destructive (they still take a snapshot or backup first).
   const annotations = {
@@ -311,6 +312,7 @@ function tool(name, description, shape, handler, { writes = false, global = fals
       const result = await handler(dir, args);
       if (writes && !handlerAudit) log(dir || (result && typeof result === 'object' && result.dir) || projects[0], name, args, result);
       const out = text(result);
+      if (structured && !an) out.structuredContent = result;
       if (an) out.content = out.content.map((c) => (c.type === 'text' ? { ...c, text: an.pack(c.text) } : c));
       return out;
     } catch (err) {
@@ -845,6 +847,7 @@ tool('writing_history', 'Istoricul scrisului pe zile (cuvinte în manuscris și 
 
 registerCorrectionBatchTools({ tool, z, assertUnlocked, anonymized: () => anonymizeOn });
 
+registerAudit(tool, z);
 registerFullTools({
   tool,
   textIndexOf,

@@ -1,3 +1,4 @@
+import NewBookFormat from '../components/NewBookFormat.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import AnchoredPopover from '../components/AnchoredPopover.jsx';
@@ -30,6 +31,7 @@ export function uiPrompt(message, defaultValue = '', opts = {}) {
 
 function PromptPopover({ message, defaultValue, opts, onDone }) {
   const [value, setValue] = useState(defaultValue);
+  const [format,setFormat]=useState({});
   const inputRef = useRef(null);
   useEffect(() => {
     const el = inputRef.current;
@@ -37,7 +39,7 @@ function PromptPopover({ message, defaultValue, opts, onDone }) {
   }, []);
   const submit = (e) => {
     e?.preventDefault();
-    onDone(value);
+    onDone(opts.newBook ? (value.trim() ? {title:value.trim(), format} : null) : value);
   };
   // ADL §4.3 (directivă autor 2026-11-10): prompturile mici sunt popover-uri ancorate în pagină —
   // suprafața de bază rămâne vizibilă; fără backdrop, click-afară/Escape rezolvă (null).
@@ -56,6 +58,7 @@ function PromptPopover({ message, defaultValue, opts, onDone }) {
             onChange={(e) => setValue(e.target.value)}
           />
         </label>
+        {opts.newBook && <NewBookFormat value={format} onChange={setFormat} />}
         <div className="actions-inline">
           <button type="submit" className="primary">{opts.okLabel || t('btn.ok')}</button>
           <button type="button" onClick={() => onDone(null)}>{t('btn.cancel')}</button>

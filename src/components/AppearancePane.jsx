@@ -18,7 +18,7 @@ export const FONTS = [
 ];
 
 // "All to default" resets colours and fonts, not the theme, the interface style or text sizes.
-const KEEP_ON_RESET = ['theme', 'uiStyle', 'editorFont', 'fontSize', 'lineHeight', 'pageWidth', 'binderFontSize', 'compBg', 'compFade', 'compPaper'];
+const KEEP_ON_RESET = ['theme', 'uiStyle', 'editorFont', 'fontSize', 'lineHeight', 'pageWidth', 'binderFontSize', 'inspFontSize', 'compBg', 'compFade', 'compPaper'];
 
 export const SECTIONS = ['general', 'editor', 'binder', 'corkboard', 'outliner', 'composition', 'script', 'inspector', 'scrivenings', 'annotations'];
 
@@ -458,11 +458,23 @@ export default function AppearancePane({ s, setS, set, comp, setComp, pickBgImag
     ),
     inspector: (
       <>
+        <p>{t('ui.look.insp_hint')}</p>
         <div className="row">
-          {font('inspNotesFont', t('ui.look.font_note'))}
-          {font('inspSynopsisFont', t('ui.look.font_sinopsis'))}
+          <FontField label={t('ui.look.insp_font')} value={s.inspNotesFont || s.inspSynopsisFont}
+            onChange={v=>setS(prev=>({...prev,inspNotesFont:v,inspSynopsisFont:''}))} />
+          <label>{t('ui.look.insp_size')}{num('inspFontSize',{min:11,max:24,step:1})}</label>
         </div>
+        {color('inspTextColor', t('ui.look.insp_text'), '#343942')}
         {color('inspNotesBg', t('ui.look.fundal_note'), '#fffdf8')}
+        <div className="insp-example" style={{
+          fontFamily:s.inspNotesFont || s.inspSynopsisFont || "system-ui, 'Segoe UI', sans-serif",
+          fontSize:Math.min(24,Math.max(11,Math.round(Number(s.inspFontSize)||14)))+'px',
+          color:s.inspTextColor || 'var(--text)', background:s.inspNotesBg || 'var(--paper)'
+        }}>
+          <strong>{t('ui.advancedSearchDialog.sinopsis')}</strong>
+          <div>{t('ui.look.insp_example')}</div>
+        </div>
+        <button type="button" className="link" onClick={()=>setS(prev=>({...prev,inspNotesFont:'',inspSynopsisFont:'',inspFontSize:14,inspTextColor:'',inspNotesBg:''}))}>{t('ui.look.insp_reset')}</button>
       </>
     ),
     scrivenings: (

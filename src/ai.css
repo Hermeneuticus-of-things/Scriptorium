@@ -68,7 +68,7 @@
 .ai-window .side-ai { flex: 1; min-height: 0; }
 
 /* Chip de context (UX 2026-11: contextul vizibil mereu — carte / document / nivel / tip). */
-.ai-panel .ai-chip-row { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.ai-panel .ai-chip-row { position:sticky;top:0;z-index:2;background:var(--panel);padding:4px 0;max-height:30%;overflow:auto;display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .ai-panel .ai-chip { font-size: 11px; line-height: 1; padding: 5px 8px; border: 1px solid var(--line, #ddd6); border-radius: 999px; color: var(--muted); overflow-wrap: anywhere; }
 .ai-panel .ai-chip-book { font-weight: 600; color: var(--text); }
 .ai-panel .ai-chip-scope { border-style: dashed; }
@@ -121,3 +121,45 @@
 .ai-issue-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); }
 .ai-issue-actions button { font-size: var(--font-ui-sm, 12px); padding: 2px 8px; }
 .ai-issue-ctx { overflow-wrap: anywhere; }
+
+.panel-slot,.panel-host,.panel-inner,.panel-inner>.side-ai { display:flex; flex-direction:column; min-height:0; min-width:0; flex:1; }
+.panel-desktop,.panel-expanded { display:flex; background:var(--panel); color:var(--text); }
+.panel-desktop { height:100vh; margin:0; }
+.panel-expanded { position:fixed; inset:8px; z-index:48; box-shadow:0 6px 40px #0004; }
+.panel-controls { display:flex; flex-wrap:wrap; justify-content:flex-end; padding:4px; gap:4px; }
+.panel-inner .side-ai-actions [hidden] {display:none}
+.panel-inner .ai-panel { overflow:auto; overscroll-behavior:contain; }
+.panel-inner .ai-panel>* { flex-shrink:0; min-width:0; }
+.panel-inner :is(.ai-stream,.ai-diff,.ai-history-text,.ai-result) { overflow-wrap:anywhere; user-select:text; max-width:100%; }
+.panel-inner :is(.ai-stream,.ai-diff) { max-height:none; overflow:visible; }
+.panel-inner textarea { resize:vertical; max-height:72vh; width:100%; }
+.modal.long-text-window { resize:both; max-width:98vw; min-width:min(360px,92vw); min-height:min(260px,80vh); }
+.modal.long-text-window.text-expanded { width:97vw!important; height:95vh!important; max-width:97vw!important; max-height:95vh!important; }
+.modal.long-text-window .text-grow { position:absolute; top:8px; right:48px; z-index:7; }
+.modal.long-text-window > :is(h1,h2,h3):first-child { padding-right:78px; }
+.modal.long-text-window.text-expanded :is(.cd-preview,pre,textarea,[data-adaptive-audit]) { max-height:68vh!important; overflow:auto; }
+:is(.inspector,.scratchpad,.long-text-window) textarea {resize:vertical;max-height:70vh}
+.scratchpad:not(.standalone) {resize:both;overflow:auto;max-width:96vw;max-height:96vh}
+
+.panel-slot[data-panel=notes] {min-height:180px}
+.panel-slot[data-panel=notes]:empty {display:none}
+.panel-inner .insp-notes-body {flex:1;min-height:0;overflow:auto;resize:vertical}
+.panel-inner .notes .ProseMirror {min-height:140px;padding:8px}
+:is(.panel-expanded,.panel-desktop) .insp-notes-body {padding:12px;background:var(--paper);resize:none}
+:is(.panel-expanded,.panel-desktop) .notes .ProseMirror {max-height:none;min-height:68vh}
+.modal.text-expanded :is(.cd-preview-scroll,.snap-diff,.history-table) {max-height:68vh}
+.stats-scope {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stats-scope p {margin:0}
+.stats-scope small {flex-basis:100%}
+
+[data-adaptive-audit] input[type=number] { width:6em; }
+[data-adaptive-audit] :is(button,label,select) {margin:3px}
+.audit-finding {border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere;user-select:text}
+.audit-finding blockquote {margin:6px 0;padding-left:10px;border-left:3px solid var(--accent)}
+.audit-finding p {margin:5px 0}
+
+.prose .proposal-old {text-decoration:line-through;background:rgba(195,54,46,.18)}
+.prose .proposal-new {display:inline;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:baseline;font:inherit;color:inherit;background:rgba(56,158,91,.22);padding:0 2px;border:0;border-bottom:1px solid currentColor;cursor:pointer}
+.prose .proposal-new[aria-pressed=true] {outline:2px solid var(--accent)}
+.ai-issue.rejected .ai-issue-frag {text-decoration:line-through;opacity:.72}
+.ai-issue-frag {white-space:pre-wrap}

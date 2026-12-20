@@ -1,3 +1,5 @@
+import {previewProposal} from '../editor/proposalReview.js';
+import AgentAudit from './AgentAudit.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {textToHtml} from '../lib/text.js';
 import {insertable} from '../lib/inlineInsert.js';
@@ -37,6 +39,19 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
  const [busy,setBusy]=useState(null),[applying,setApplying]=useState(false),[live,setLive]=useState(''),[elapsed,setElapsed]=useState(0),[result,setResult]=useState(null),[error,setError]=useState(null),[usedBy,setUsedBy]=useState(''),[guard,setGuard]=useState(null);
  const [history,setHistory]=useState(()=>sessionHistory.list()),[contextInfo,setContextInfo]=useState(null);
   const [accepted,setAccepted]=useState(null),[reviewSeg,setReviewSeg]=useState(null);
+  const [rejected,setRejected]=useState(()=>new Set());
+  const chooseChange=i=>{
+    const next=new Set(accepted||[]);
+    if(next.has(i)) next.delete(i); else next.add(i);
+    setAccepted(next);
+    setRejected(old=>{const ids=new Set(old);ids.delete(i);return ids;});
+  };
+  useEffect(()=>{
+    if(!reviewSeg||!result||result.docId!==node.id||result.projectDir!==projectDir||guard)return;
+    const ed=result.handle?.editor;
+    if(!stillThere(ed,result.range))return;
+    return previewProposal(result,accepted,rejected,chooseChange,tr('ui.aiReview.accept'));
+  },[reviewSeg,result,accepted,rejected,node.id,projectDir,guard]);
   const [findings,setFindings]=useState(null);
  const runIdRef=useRef(''),mounted=useRef(true),runRef=useRef(null);
  const cancel=()=>{runIdRef.current='';setBusy(null);setLive('');api.cancelAi?.().catch(()=>{})};
@@ -66,7 +81,7 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
    if(!mounted.current||runIdRef.current!==runId)return;
    const entry=sessionHistory.add({action,text:res.text,before:range?.before||text,question:action==='ask'?question:'',docId:node.id,docTitle:node.title,projectDir,projectTitle,provider:res.provider||aiLabel,model:res.model||aiModel});
    setHistory(sessionHistory.list());setUsedBy(providerText(res.provider,res.model));setResult({...entry,selection,range,handle,contextSnapshot:context});
-   const seg=(res.action==='proofread'||res.action==='revise')?diffSegments(range?.before||text,res.text):null;setReviewSeg(seg);setAccepted(null);
+   const seg=(res.action==='proofread'||res.action==='revise')?diffSegments(range?.before||text,res.text):null;setReviewSeg(seg);setAccepted(null);setRejected(new Set());setGuard(null);
    const findings=(res.action==='feedback'||res.action==='consistency')?parseFindings(res.text):null;setFindings(findings);
   }catch(e){if(mounted.current&&runIdRef.current===runId)setError({message:e.message,action})}
   finally{if(mounted.current&&runIdRef.current===runId){runIdRef.current='';setBusy(null)}}
@@ -75,9 +90,10 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
  const accept=async(forceKind,overrideGuard=false)=>{ // Coada de revizuire: aplicarea = textul cu subsetul acceptat, prin aceeași cale
  // tranzacțională existentă (snapshot + applyTextProposal — protecțiile rămân).
  let rSub=null;
- if(reviewSeg&&accepted&&!overrideGuard){
+ if(reviewSeg&&accepted){
    const text2=applySubset(result.before,result.text,accepted);
-   if(text2!==result.before)rSub={...result,text:text2};
+   if(text2===result.before)return;
+   rSub={...result,text:text2};
  }
  const rUse=rSub||result;
   const r=rUse;if(!r||applying)return;
@@ -116,12 +132,13 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
  return <aside className="ai-panel" onKeyDown={onKeyDown} aria-busy={Boolean(busy||applying)}>
   <div className="ai-chip-row" aria-label={tr('ui.aiWorkspace.scope')}>
     <span className="ai-chip ai-chip-book">{tr('ui.aiWorkspace.book',{title:projectTitle})}</span>
-    <span className="ai-chip">{node.title}</span>
+    <span className="ai-chip">{containerScope?node.title:tr('ui.aiWorkspace.document',{title:node.title})}</span>
     {scopeLabel&&<span className="ai-chip ai-chip-scope">{scopeLabel}</span>}
     {bookType&&<span className="ai-chip">{tr('ui.aiWorkspace.bookTypeTag',{type:bookTypeLabel(bookType,uiLocale())})}</span>}
   </div>
   <p className="muted small ai-provider">{tr('ui.aiWorkspace.model')}: {usedBy||providerText(aiLabel,aiModel)}{' '}<span className={`ai-status ${busy?'busy':applying?'busy':result?'ready':'idle'}`}>{busy?(live?tr('ui.aiWorkspace.statusStreaming'):tr('ui.aiWorkspace.statusThinking')):applying?tr('ui.aiWorkspace.statusApplying'):result?tr('ui.aiWorkspace.statusReady'):tr('ui.aiWorkspace.statusIdle')}</span></p>
   {onOpenSignals&&<p className="small"><button type="button" className="link" onClick={onOpenSignals}>{tr('ui.aiWorkspace.signals')}</button></p>}
+  {projectDir && <AgentAudit key={projectDir} api={api} dir={projectDir} />}
   <details className="ai-config"><summary>{tr('ui.aiWorkspace.configuration')}</summary><button type="button" onClick={()=>onOpenSettings('ai')}>{tr('ui.aiWorkspace.programSettings')}</button>{onOpenProjectSettings&&<button type="button" onClick={onOpenProjectSettings}>{tr('ui.aiWorkspace.bookRules')}</button>}{onOpenFormatting&&<button type="button" onClick={onOpenFormatting}>{tr('ui.aiWorkspace.formatting')}</button>}</details>
   {!hasKey&&<div className="ai-setup" role="note"><p>{tr('ui.aiWorkspace.configure')}</p><button type="button" onClick={()=>onOpenSettings('ai')}>{tr('ui.aiPanel.deschide_setari_ai')}</button></div>}
   {!containerScope&&<div className="ai-taskbar"><label>{tr('ui.aiWorkspace.scope')}<select aria-label={tr('ui.aiWorkspace.scope')} value={scope} disabled={Boolean(busy||applying)} onChange={e=>setScope(e.target.value)}><option value="auto">{tr('ui.aiWorkspace.autoScope')}</option><option value="selection" disabled={!hasSelection()}>{tr('ui.aiPanel.textul_selectat')}</option><option value="document">{tr('ui.aiWorkspace.wholeDocument')}</option></select></label></div>}
@@ -130,12 +147,12 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
   <div className="ai-chip-row ai-ctx-chips" aria-label={tr('ui.aiWorkspace.contextChips')}>
    {!containerScope&&hasSelection()&&<button type="button" className="ai-chip ai-chip-action" disabled={Boolean(busy||applying)} onClick={()=>{setScope('selection');run('revise')}}>{tr('ui.aiWorkspace.chipReselect')}</button>}
    {!containerScope&&hasSelection()&&<button type="button" className="ai-chip ai-chip-action" disabled={Boolean(busy||applying)} onClick={()=>{setScope('selection');run('proofread')}}>{tr('ui.aiWorkspace.chipProofreadSel')}</button>}
-   <button type="button" className="ai-chip ai-chip-action" disabled={Boolean(busy||applying)||!hasKey} onClick={()=>run('continue')}>{tr('ui.aiWorkspace.chipContinue')}</button>
+   {!containerScope&&<button data-ai-action="continue" type="button" className="ai-chip ai-chip-action" disabled={Boolean(busy||applying)||!hasKey} onClick={()=>run('continue')}>{tr('ui.aiWorkspace.chipContinue')}</button>}
    <button type="button" className="ai-chip ai-chip-action" disabled={Boolean(busy||applying)||!hasKey} onClick={()=>run('summarize')}>{tr('ui.aiWorkspace.chipSynopsis')}</button>
-   {bookType&&<button type="button" className="ai-chip ai-chip-action" disabled={Boolean(busy||applying)||!hasKey} onClick={()=>run('revise')}>{tr('ui.aiWorkspace.chipStyle')}</button>}
+   {bookType&&!containerScope&&<button data-ai-action="revise" type="button" className="ai-chip ai-chip-action" disabled={Boolean(busy||applying)||!hasKey} onClick={()=>run('revise')}>{tr('ui.aiWorkspace.chipStyle')}</button>}
   </div>
   <div className="ai-starters" role="group" aria-label={tr('ui.aiWorkspace.task')}>
-   {available.map(([id,title,hint])=><button key={id} type="button" className={`ai-starter${task===id&&!busy?' on':''}`} title={hint} disabled={Boolean(busy||applying)||!hasKey} onClick={()=>{setTask(id);run(id)}}>{title}</button>)}
+   {available.map(([id,title,hint])=><button key={id} data-ai-action={id} type="button" className={`ai-starter${task===id&&!busy?' on':''}`} title={hint} disabled={Boolean(busy||applying)||!hasKey} onClick={()=>{setTask(id);run(id)}}>{title}</button>)}
   </div>
   <p className="muted small">{available.find(x=>x[0]===task)?.[2]||available[0][2]}</p>
   <textarea rows={2} aria-label={tr('ui.aiWorkspace.instructions')} placeholder={tr('ui.aiWorkspace.instructions')} value={instructions} onChange={e=>setInstructions(e.target.value)}/>
@@ -163,54 +180,52 @@ export default function AiPanel({api,hasKey,node,getText,hasSelection,getContext
        ))}
      </div>
    );})()}   {parts?(noChange(parts)?<p className="ok">{tr('ui.aiPanel.nicio_corectura_necesara')}</p>:<div className="ai-diff" aria-label={tr('ui.aiPanel.diferente_inainte_dupa')}>{parts.map((p,i)=>p.added?<ins key={i}>{p.value}</ins>:p.removed?<del key={i}>{p.value}</del>:<span key={i}>{p.value}</span>)}</div>):<pre className="ai-stream">{result.text}</pre>}
-   {guard&&guard.length>0&&<div className="ai-guard" role="alert"><p>{tr('ui.aiPanel.fraze_fixate_atinse')}</p><ul>{guard.map((f,i)=><li key={i}>«{f}»</li>)}</ul>
    {reviewSeg&&kind==='replace'&&!guard&&(()=>{
      const acc=accepted||new Set();
      const total=reviewSeg.changes.length;
-     const remaining=total-acc.size;
+     const remaining=total-acc.size-rejected.size;
      return (
        <div className="ai-review-queue" role="list" aria-label={tr('ui.aiReview.title')}>
          <p className="muted small">{tr('ui.aiReview.title')} — {remaining}/{total} {tr('ui.aiReview.remaining')}</p>
          {reviewSeg.changes.map((c)=>{
            const isAcc=acc.has(c.i);
-           const isRej=typeof accepted?.has==='function'&&false; // respinsele = non-acceptate; afișate ca pendinte
-           const ctx=changeContext(result.before,c.removed);
+           const isRej=rejected.has(c.i);
+           const ctx=changeContext(result.before,c.removed,40,c.start);
            return (
-             <div key={c.i} role="listitem" className={`ai-issue${isAcc?' accepted':''}`}>
+             <div key={c.i} role="listitem" className={`ai-issue${isAcc?' accepted':isRej?' rejected':''}`}>
                <div className="ai-issue-frag"><del>{c.removed}</del> <ins>{c.added}</ins></div>
                <div className="muted small ai-issue-ctx">{ctx.lead}⟦…⟧{ctx.trail}</div>
                <div className="ai-issue-actions">
                  <button type="button" className={isAcc?'primary':''} disabled={applying}
-                   onClick={()=>setAccepted(new Set([...acc,c.i]))}>
+                   aria-pressed={isAcc} onClick={()=>chooseChange(c.i)}>
                    {isAcc?tr('ui.aiReview.accepted'):tr('ui.aiReview.accept')}
                  </button>
-                 {!isAcc&&<button type="button" disabled={applying} onClick={()=>{const n2=new Set(acc);n2.delete(c.i);setAccepted(n2)}}>{tr('ui.aiReview.reject')}</button>}
+                 {!isAcc&&<button type="button" disabled={applying} aria-pressed={isRej} onClick={()=>{const ids=new Set(rejected);if(isRej)ids.delete(c.i);else ids.add(c.i);setRejected(ids);setAccepted(new Set(acc))}}>{tr('ui.aiReview.reject')}</button>}
                </div>
              </div>
            );
          })}
          <div className="ai-issue-actions">
            <button type="button" className="primary" disabled={applying||!remaining}
-             onClick={()=>{setAccepted(new Set(reviewSeg.changes.map((c)=>c.i)));}}>{tr('ui.aiReview.acceptRemaining')}</button>
-           <button type="button" disabled={applying||!acc.size}
-             onClick={()=>{setAccepted(null);}}>{tr('ui.aiReview.clear')}</button>
+             onClick={()=>{setAccepted(new Set(reviewSeg.changes.filter(c=>!rejected.has(c.i)).map((c)=>c.i)));}}>{tr('ui.aiReview.acceptRemaining')}</button>
+           <button type="button" disabled={applying||accepted===null}
+             onClick={()=>{setAccepted(null);setRejected(new Set());}}>{tr('ui.aiReview.clear')}</button>
          </div>
-         <details className="ai-config"><summary>{tr('ui.aiReview.fullDiff')}</summary>
-           <div className="ai-diff" aria-label={tr('ui.aiPanel.diferente_inainte_dupa')}>{parts.map((p,i)=>p.added?<ins key={i}>{p.value}</ins>:p.removed?<del key={i}>{p.value}</del>:<span key={i}>{p.value}</span>)}</div>
-         </details>
+
        </div>
      );
    })()}
 
+   {guard&&guard.length>0&&<div className="ai-guard" role="alert"><p>{tr('ui.aiPanel.fraze_fixate_atinse')}</p><ul>{guard.map((f,i)=><li key={i}>«{f}»</li>)}</ul>
    <div className="ai-actions"><button type="button" className="primary" disabled={applying} onClick={()=>accept(undefined,true)}>{tr('ui.aiPanel.accepta_oricum')}</button><button type="button" disabled={applying} onClick={reject}>{tr('ui.aiWorkspace.reject')}</button></div></div>}
    <div className="ai-actions">
     {['feedback','consistency'].includes(result.action)&&<button type="button" className="primary" disabled={Boolean(busy||applying)} onClick={()=>run('revise',result)}>{tr('ui.aiWorkspace.proposeRepair')}</button>}
-    {kind==='replace'&&parts&&!noChange(parts)&&<button type="button" className="primary" disabled={applying} onClick={()=>accept()}>{tr('ui.aiWorkspace.apply')}</button>}
+    {kind==='replace'&&parts&&!noChange(parts)&&<button type="button" className="primary" disabled={applying||Boolean(reviewSeg&&accepted&&!accepted.size)} onClick={()=>accept()}>{tr('ui.aiWorkspace.apply')}</button>}
     {kind==='insert'&&<button type="button" className="primary" disabled={applying} onClick={()=>accept()}>{tr('ui.aiPanel.insereaza')}</button>}
     {kind==='synopsis'&&<button type="button" className="primary" disabled={applying} onClick={()=>accept('synopsis')}>{tr('ui.aiPanel.pune_ca_sinopsis_in_inspector')}</button>}
     {result.action==='ask'&&<button type="button" disabled={applying} onClick={()=>accept('insert')}>{tr('ui.aiPanel.insereaza_la_cursor')}</button>}
     <button type="button" onClick={()=>navigator.clipboard?.writeText(result.text)}>{tr('ui.aiPanel.copiaza')}</button><button type="button" disabled={applying} onClick={reject}>{tr('ui.aiWorkspace.reject')}</button>
    </div></div>}
-  {localHistory.length>0&&<details className="ai-history"><summary>{tr('ui.aiWorkspace.history')} ({localHistory.length})</summary><ul>{localHistory.map(h=><li key={h.id}><div className="small muted">{label(h.action)} · {h.docTitle} · {new Date(h.at).toLocaleTimeString(uiLocale(),{hour:'2-digit',minute:'2-digit'})}</div><div className="ai-history-text">{h.text.slice(0,160)}{h.text.length>160?'…':''}</div><button type="button" className="link" onClick={()=>navigator.clipboard?.writeText(h.text)}>{tr('ui.aiPanel.copiaza')}</button><button type="button" className="link" onClick={()=>onInsert(h.text)}>{tr('ui.aiWorkspace.insertCurrent')}</button></li>)}</ul><button type="button" className="link" onClick={()=>{sessionHistory.clear();setHistory([])}}>{tr('ui.aiPanel.goleste_istoricul')}</button></details>}
+  {localHistory.length>0&&<details className="ai-history"><summary>{tr('ui.aiWorkspace.history')} ({localHistory.length})</summary><ul>{localHistory.map(h=><li key={h.id}><div className="small muted">{label(h.action)} · {h.docTitle} · {new Date(h.at).toLocaleTimeString(uiLocale(),{hour:'2-digit',minute:'2-digit'})}</div>{h.text.length>160?<details><summary>{h.text.slice(0,160)}…</summary><div className="ai-history-text">{h.text}</div></details>:<div className="ai-history-text">{h.text}</div>}<button type="button" className="link" onClick={()=>navigator.clipboard?.writeText(h.text)}>{tr('ui.aiPanel.copiaza')}</button><button type="button" className="link" onClick={()=>onInsert(h.text)}>{tr('ui.aiWorkspace.insertCurrent')}</button></li>)}</ul><button type="button" className="link" onClick={()=>{sessionHistory.clear();setHistory([])}}>{tr('ui.aiPanel.goleste_istoricul')}</button></details>}
  </aside>;
 }

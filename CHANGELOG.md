@@ -1,5 +1,15 @@
 # Jurnal de lansare — Pneuma Sofer
 
+## 1.5.0 · Conexiuni MCP și Audit Preuma
+
+- În AI → Conexiuni MCP poți autoriza Codex sau alt client pentru proiectul deschis. Modul Propuneri îți permite să compari pasajele înainte de salvare.
+- Selectezi ce text partajezi, poți suspenda scrierile Live, verifica activitatea și reveni la un snapshot. Accesul Live se oprește odată cu închiderea proiectului.
+- Citirile din editor sunt asincrone. Documentele au prioritate față de notele încărcate în fundal.
+- Audit Preuma folosește un motor local Rust. Poți ajusta profilul unei cărți și verifica motivele semnalărilor.
+- Meniul Fișier deschide bara de comenzi. Statistici este accesibil lângă numărul de cuvinte. Inspectorul are reglaje pentru font, dimensiune și culoare.
+- Panoul AI poate fi desprins într-o fereastră independentă. Au fost îmbunătățite formatarea cărților noi, importul și exportul.
+- Pentru dezvoltare este necesar Rust stable cu Cargo. Consultă [ghidul MCP Live](docs/MCP-LIVE.md) și [ghidul Audit Preuma](docs/AUDIT-ADAPTIV.md).
+
 ## 1.4.4 — 29 noiembrie 2026
 
 ### Pentru utilizatori

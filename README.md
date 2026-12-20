@@ -1,5 +1,7 @@
 # Pneuma Sofer
 
+**Versiunea 1.5.0** · [Descărcări Windows](https://github.com/Hermeneuticus-of-things/Scriptorium/releases/latest) · [Conectarea la Codex și alți clienți MCP](docs/MCP-LIVE.md) · [Audit Preuma](docs/AUDIT-ADAPTIV.md) · [Meniuri și panouri](docs/MATRICE-INTERFATA.md)
+
 **Pneuma Sofer este un mediu desktop pentru scriere, traducere, cercetare și organizarea documentelor ample.** Lucrezi local cu manuscrise împărțite în scene, capitole, note și materiale de referință, apoi compilezi rezultatul într-un fișier final.
 
 Este destinat în special **scriitorilor, traducătorilor, cercetătorilor, autorilor academici și tehnici, documentariștilor** și tuturor celor care lucrează cu proiecte lungi, versiuni succesive și documente interconectate.
@@ -207,10 +209,12 @@ Datele proiectului sunt locale. Un folder sincronizat prin OneDrive, Dropbox, Go
 
 AI-ul din aplicație este separat de Inspector și propune rezultate care trebuie citite și acceptate de autor. Furnizorii externi pot primi textul selectat sau contextul cerut de operație; verifică setările și politica furnizorului înainte de utilizare.
 
-MCP este o integrare pentru clienți externi precum Claude Desktop, Claude Code, Codex, Cursor, Gemini CLI sau VS Code. Începe cu modul read-only și limitează proiectul:
+Pentru editorul deschis folosește **AI → Conexiuni MCP**. Alege clientul și modul Propuneri, configurează-l și reconectează-l. Autorizează separat partajarea selecției. La redeschiderea cărții reactivează accesul pentru sesiunea curentă.
+
+Pentru serverul separat pe fișiere limitează accesul la directorul dorit. Înlocuiește calea din exemplu cu cea a proiectului de probă.
 
 ```bat
-claude mcp add pneuma --scope user -- cmd /c %LOCALAPPDATA%\Programs\Pneuma Sofer\pneuma-mcp.cmd --read-only
+claude mcp add pneuma --scope user -- cmd /c "%LOCALAPPDATA%\Programs\Pneuma Sofer\pneuma-mcp.cmd" --project "D:\Test\Carte.scribner" --read-only
 ```
 
 Pentru permisiuni, tokenuri, anonimizare și acces limitat la proiect, consultă [docs/MCP_ARHITECTURA.md](docs/MCP_ARHITECTURA.md).

@@ -17,3 +17,6 @@ docs/assets/gif/frames/
 
 # Playwright/e2e artifacts locale
 .qa/
+/audit/target/
+/lib/pneuma-audit
+/lib/pneuma-audit.exe

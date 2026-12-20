@@ -137,9 +137,13 @@ export function projectStats(project, docs, opts = {}) {
     const c = countText(htmlToPlain(docs?.[id] || ''));
     for (const k of Object.keys(acc)) acc[k] += c[k];
   }
+  return summarizeCounts(acc,ids.length);
+}
+
+export function summarizeCounts(acc, documents = 1) {
   return {
     ...acc,
-    documents: ids.length,
+    documents,
     pagesPaperback: Math.ceil(acc.words / 300),
     pagesPrinted: Math.ceil(acc.chars / 1800),
     readingMinutes: Math.ceil(acc.words / 230),
