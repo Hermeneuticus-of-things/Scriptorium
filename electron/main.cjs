@@ -31,6 +31,14 @@ const snapshotSearch = require('../lib/snapshotSearch.cjs');
 const projectInstanceLock = require('../lib/projectInstanceLock.cjs');
 const installationInfo = require('../lib/installationInfo.cjs');
 
+let profileRoot;
+try {
+  profileRoot = require('./profileRoot.cjs')(app);
+} catch {
+  dialog.showErrorBox('Pneuma Sofer', 'Dosarul AppData al profilului nu este disponibil. Verifică profilul Windows înainte de a redeschide aplicația.');
+  process.exit(1);
+}
+
 // Portable build: keep settings next to the .exe instead of %APPDATA%.
 // The data folder name stays "Scribner" after the rename to "Pneuma Sofer" so existing users keep
 // their settings and safeStorage-encrypted API keys (the userData path, not the brand, lives here).
@@ -264,7 +272,7 @@ function rememberRecent(dir, title) {
 const liveWindow = (wcId) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.id === wcId && !w.webContents.isCrashed());
 const claims = projectWatch.createClaimRegistry({ isAlive: (wcId) => Boolean(liveWindow(wcId)) });
 const processClaims = projectInstanceLock.createProjectInstanceLock({
-  root: path.join(app.getPath('appData'), 'Pneuma Sofer', 'project-locks'),
+  root: path.join(profileRoot, 'Pneuma Sofer', 'project-locks'),
   version: require('../package.json').version,
   execPath: process.execPath,
 });
@@ -573,7 +581,7 @@ handle('app:instanceInfo', () => {
     current,
     installations: installationInfo.listKnownInstallations({ currentExe: process.execPath }),
   });
-  return { current, installations, projectLockDir: path.join(app.getPath('appData'), 'Pneuma Sofer', 'project-locks') };
+  return { current, installations, projectLockDir: path.join(profileRoot, 'Pneuma Sofer', 'project-locks') };
 });
 handle('window:fullScreen', (e, on) => {
   const win = BrowserWindow.fromWebContents(e.sender);
