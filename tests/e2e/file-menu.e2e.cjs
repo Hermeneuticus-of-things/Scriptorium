@@ -382,7 +382,9 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
     assert.deepEqual(errors, []);
     console.log('PASS native File first: home and editor, real recent projects, Open, Save, Save As with writable isolated copy, actual HTML Compile, New cancel/create');
   } finally { if (app) {
-    await app.evaluate(({BrowserWindow})=>{for(const win of BrowserWindow.getAllWindows())win.destroy();}).catch(()=>{});
+    // Close only our synthetic process. Do not race last-window destruction against Playwright's quit request.
+    await app.evaluate(({app})=>{setTimeout(()=>app.exit(0),500);}).catch(()=>{});
     await app.close().catch(()=>{});
+    console.log('File workflow fixture closed');
   } }
 })().catch(error => { console.error(error); process.exitCode = 1; });

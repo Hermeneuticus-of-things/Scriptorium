@@ -24,6 +24,18 @@
 
 Diagnosticul arată sesiunile, timpii, erorile și coada locală de citire. Fișierul local `live-events.jsonl` păstrează metadate despre erori și aplicări, fără pasajele cărții. Conexiunile Live folosesc un canal local autentificat. Nu deschid port TCP. Serverul clasic `mcp/server.mjs` lucrează separat cu fișiere. Pentru el precizează întotdeauna `--project` și, pentru consultare, `--read-only`.
 
+## Măsurători pe Windows
+
+Pe un calculator de dezvoltare, Codex App Server a enumerat 21 de instrumente în configurația izolată. Doi clienți SDK separați au folosit aceeași fereastră Electron. Pentru proba de încărcare s-au generat proiecte locale, fiecare cu un document scurt urmat de documente sintetice de aproximativ 1.440 de caractere. Aproximativ 90% dintre documente au avut note.
+
+| Documente | Comandă de deschidere până la afișarea primului text | Citire în lot a tuturor notelor | Interval maxim observat la temporizatorul de 16 ms în timpul lotului |
+| ---: | ---: | ---: | ---: |
+| 100 | 364 ms | 40 ms | 16,4 ms |
+| 1.000 | 401 ms | 374 ms | 16,6 ms |
+| 5.000 | 1.068 ms | 1.752 ms | 25,4 ms |
+
+Aceste valori provin din câte o rulare pe configurație, pe fișiere create imediat înainte de test. Duratele includ costul cozii. Nu măsoară latența unui furnizor AI sau a unui disc de rețea și nu garantează timpi identici pe alte proiecte.
+
 ## Verificări reproductibile
 
 - [x] Citiri asincrone, prioritate, anulare, reconectare și configurare TOML în `tests/liveMcp.test.js`.
