@@ -397,4 +397,9 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
     }finally{clearTimeout(timer);}
     console.log('File workflow fixture closed');
   } }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().then(
+  // Chromium has exited and MCP clients have closed. A Playwright pipe can still keep
+  // the standalone Node runner alive on Xvfb, preventing the next suite from starting.
+  () => process.exit(process.exitCode || 0),
+  error => { console.error(error); process.exit(1); },
+);
