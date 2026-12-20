@@ -2287,17 +2287,24 @@ export default function App({ api: apiProp }) {
   };
   // Snapshot counts per document (Binder mark, Snapshots Manager), refreshed after snapshot changes.
   const [snapCounts, setSnapCounts] = useState({});
+  const snapRequest = useRef(0);
+  useEffect(() => { setSnapCounts({}); snapRequest.current++; }, [dir]);
   const refreshSnapCounts = useCallback(async () => {
+    const request = ++snapRequest.current;
     if (!dir || !project) return;
     try {
-      if (api.snapshotCounts) return setSnapCounts((await api.snapshotCounts(dir)) || {});
+      if (api.snapshotCounts) {
+        const counts = await api.snapshotCounts(dir);
+        if (request === snapRequest.current && dirNowRef.current === dir) setSnapCounts(counts || {});
+        return;
+      }
       const out = {};
       for (const n of flatten(project.tree)) {
         if (n.type !== 'text') continue;
         const list = await api.listSnapshots(dir, n.id);
         if (list.length) out[n.id] = { count: list.length, last: list.reduce((m, x) => (x.date > m ? x.date : m), '') };
       }
-      setSnapCounts(out);
+      if (request === snapRequest.current && dirNowRef.current === dir) setSnapCounts(out);
     } catch {
       /* the mark is a hint only */
     }
@@ -2314,10 +2321,15 @@ export default function App({ api: apiProp }) {
     setToast(tr('ui.snap.saved'));
     refreshSnapCounts();
   };
+  const ensureSaved = async () => {
+    await flush();
+    if (pending.current.size || typed.current.size || writesInFlight.current) throw Error(tr('menu.fileSwitchPending'));
+  };
   const saveCommand = async () => {
     const ids = [...changedSinceSave.current];
+    await ensureSaved();
     changedSinceSave.current.clear();
-    await flush();
+    setToast((uiLocale().startsWith('en')?'Project saved · ':'Proiect salvat · ')+dir);
     if (!settings?.snapshotOnSave || !ids.length) return;
     const title = tr('ui.snap.manual_save');
     for (const id of ids) if (findNode(project.tree, id)?.type === 'text') await api.takeSnapshot(dir, id, title).catch(report);
@@ -2887,7 +2899,10 @@ export default function App({ api: apiProp }) {
     if (copy) {
       // The copy operation writes the new project but does not give this window its native lock.
       const opened = await api.openProject(copy.dir);
-      if (opened) await openResult(opened);
+      if (opened) {
+        await openResult(opened);
+        setToast((uiLocale().startsWith('en')?'Working in the copy · ':'Lucrezi în copie · ')+copy.dir);
+      }
       setSettings(await api.getSettings());
     }
   };
@@ -3803,7 +3818,7 @@ export default function App({ api: apiProp }) {
   const commandList = [
     ['file', 'save', tr('cmd.save'), () => saveCommand().then(() => dir && api.backupOnSave?.(dir)).catch(report)],
     ['file', 'saveAs', tr('cmd.saveAs'), () => saveAs().catch(report), !api.saveProjectAs],
-    ['file', 'compile', tr('cmd.compile'), () => flush().then(() => setDialog('compile'))],
+    ['file', 'compile', tr('cmd.compile'), () => ensureSaved().then(() => setDialog('compile')).catch(report)],
     ['file', 'import', tr('cmd.import'), () => setDialog('import')],
     ['file', 'importFiles', tr('cmd.importFiles'), () => setDialog('importSplit'), !api.importFiles],
     ['file', 'importOpml', tr('cmd.importOpml'), () => importOpmlOutline().catch(report), !api.importOpml],
@@ -3814,12 +3829,12 @@ export default function App({ api: apiProp }) {
     }, !speechApi.dtedTranscribe],
     ['document', 'transcribeMedia', tr('cmd.transcribeMedia'), () => dict.transcribe({ title: selected.title }, (id) => speechApi.dtedTranscribeMedia(dir, selected.media, id)), !speechApi.dtedTranscribeMedia || !selected || selected.type !== 'file' || !AUDIO_EXT.test(selected.media || '')],
     ['tools', 'dictate', tr('cmd.dictate'), () => (dict.dictation ? dict.stop() : dict.start()), !dict.available],
-    ['file', 'exportFiles', tr('cmd.exportFiles'), () => flush().then(() => setDialog('export'))],
+    ['file', 'exportFiles', tr('cmd.exportFiles'), () => ensureSaved().then(() => setDialog('export')).catch(report)],
     ...(api.importScriv ? [['file', 'convertScrivProject', tr('menu.fileConvertScriv'), convertScrivFromFile]] : []),
     ['file', 'print', tr('cmd.print'), printCurrent, !api.printDocument && !api.printDocuments],
     ['file', 'backups', tr('cmd.backups'), () => setDialog('backup'), !api.listBackups],
-    ['file', 'backupNow', tr('cmd.backupNow'), () => flush().then(() => api.backupNow(dir)).then((f) => f && setToast(tr('ui.g4.backupFacut', { file: f }))).catch(report), !api.backupNow],
-    ['file', 'backupTo', tr('cmd.backupTo'), () => flush().then(() => api.backupTo(dir)).then((f) => f && setToast(tr('ui.g4.backupFacut', { file: f }))).catch(report), !api.backupTo],
+    ['file', 'backupNow', tr('cmd.backupNow'), () => ensureSaved().then(() => api.backupNow(dir)).then((f) => f && setToast(tr('ui.g4.backupFacut', { file: f }))).catch(report), !api.backupNow],
+    ['file', 'backupTo', tr('cmd.backupTo'), () => ensureSaved().then(() => api.backupTo(dir)).then((f) => f && setToast(tr('ui.g4.backupFacut', { file: f }))).catch(report), !api.backupTo],
     ['file', 'closeProject', tr('cmd.closeProject'), closeProject],
     ['edit', 'findDoc', tr('cmd.findDoc'), () => (view==='corkboard'||view==='outline') ? setViewFilter(f=>({...f,open:true})) : editorHandle()?.openFind()],
     ['edit', 'findNext', tr('cmd.findNext'), () => { const h = editorHandle(); if (h && !h.findAgain(1)) h.openFind(); }],
@@ -3979,7 +3994,7 @@ export default function App({ api: apiProp }) {
     ['ai', 'nlmExport', tr('cmd.nlmExport'), () => flush().then(() => api.nlmExport(dir)).then((r) => r && setToast(tr('ui.app.notebooklm_x_surse_in_x', { length: r.files.length, dir: r.dir, v2: r.warnings.length ? ` ${r.warnings.join(' ')}` : '' }))).catch(report), !dir || !api.nlmExport],
     ['ai', 'nlmOpen', tr('cmd.nlmOpen'), () => api.nlmOpen().catch(report), !api.nlmOpen],
     ['window', 'newWindow', tr('cmd.newWindow'), () => api.newWindow().catch(report), !api.newWindow],
-    ['file', 'exportBundle', tr('cmd.exportBundle'), () => flush().then(() => api.exportBundle(dir)).catch(report), !api.exportBundle],
+    ['file', 'exportBundle', tr('cmd.exportBundle'), () => ensureSaved().then(() => api.exportBundle(dir)).catch(report), !api.exportBundle],
     ['file', 'importBundle', tr('cmd.importBundle'), () => api.importBundle().then(openResult).catch(report), !api.importBundle],
     ['tools', 'research', tr('cmd.research'), () => setShowResearch((v) => !v), !api.ragQuery],
     // Reparații simple (directivă autor): deterministe, fără AI — casă proprie în Unelte, nu în fereastra AI.

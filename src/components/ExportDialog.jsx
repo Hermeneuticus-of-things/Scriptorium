@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { t } from '../lib/i18n.js';
+import { t, uiLocale } from '../lib/i18n.js';
 
 const FORMATS = () => ([
   ['docx', 'Word (.docx)'],
@@ -26,14 +26,16 @@ export default function ExportDialog({ api, dir, project, selectionIds = [], onC
   const [tab, setTab] = useState('docs');
   const [scope, setScope] = useState(selectionIds.length ? 'selection' : 'all');
   const [format, setFormat] = useState('docx');
-  const [withNotes, setWithNotes] = useState(true);
-  const [withSynopsis, setWithSynopsis] = useState(true);
+  const [withNotes, setWithNotes] = useState(false);
+  const [withSynopsis, setWithSynopsis] = useState(false);
   const [withMeta, setWithMeta] = useState(false);
   const [trackChanges, setTrackChanges] = useState(false);
   const [opmlText, setOpmlText] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
 
+  const en = uiLocale().startsWith('en');
+  const draft = project.tree.find(n=>n.root==='draft');
   const folder = selectionIds.length ? findParentFolder(project.tree, selectionIds[0]) : null;
 
   const run = async () => {
@@ -41,7 +43,7 @@ export default function ExportDialog({ api, dir, project, selectionIds = [], onC
     setDone('');
     try {
       if (tab === 'docs') {
-        const ids = scope === 'selection' ? selectionIds : scope === 'folder' && folder ? [folder.id] : null;
+        const ids = scope === 'draft' ? [draft.id] : scope === 'selection' ? selectionIds : scope === 'folder' && folder ? [folder.id] : null;
         const res = await api.exportDocuments(dir, project, ids, { format, withNotes, withSynopsis, withMeta, trackChanges: format === 'docx' && trackChanges });
         if (res) setDone(t('ui.exportDialog.au_fost_exportate_x_documente', { count: res.count, dir: res.dir }));
       } else if (tab === 'opml') {
@@ -82,6 +84,7 @@ export default function ExportDialog({ api, dir, project, selectionIds = [], onC
               <select value={scope} onChange={(e) => setScope(e.target.value)}>
                 <option value="selection" disabled={!selectionIds.length}>{t('ui.exportDialog.selectia')}{selectionIds.length})</option>
                 <option value="folder" disabled={!folder}>{t('ui.exportDialog.dosarul_curent')}{folder ? ` („${folder.title}”)` : ''}</option>
+                {draft && <option value="draft">{en?'Manuscript folder only':'Doar dosarul Manuscris'}</option>}
                 <option value="all">{t('ui.advancedSearchDialog.tot_proiectul')}</option>
               </select>
             </label>
@@ -93,6 +96,7 @@ export default function ExportDialog({ api, dir, project, selectionIds = [], onC
                 ))}
               </select>
             </label>
+            <p>{en?'Includes subfolders and original media in the chosen scope. Choose Compile for a single book.':'Include subdosarele și fișierele media din zona aleasă. Pentru o singură carte folosește Compilează.'}</p>
             <div className="checks">
               <label className="check">
                 <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} /> Notele documentului (.notes.md)

@@ -1,0 +1,22 @@
+# Salvarea și exportul în Pneuma Sofer 1.5.2
+
+În **Fișier**, folosește **Salvează acum** pentru proiectul curent. Dacă vrei să lucrezi într-o copie independentă, alege **Salvează ca proiect nou și deschide copia**. Pentru o arhivă recuperabilă folosește copia de siguranță.
+
+## Un singur fișier
+
+1. Alege **Fișier → Compilează** și formatul dorit.
+2. Apasă **Doar manuscrisul** pentru documentele bifate din Manuscris, fără dosarele suplimentare de început și final, copertă, cuprins automat, pagină de titlu sau note de subsol. Rămân imaginile din text și orice document bifat care face deja parte din Manuscris, inclusiv un glosar aflat acolo.
+3. Pentru control individual alege **Aleg dosare și documente**. Caută după titlu. Bifa de lângă dosar alege doar elementul respectiv. **Include tot grupul** adaugă și conținutul. Poți combina documente din dosare diferite. Șterge căutarea și activează **Arată doar ce am ales** pentru verificare. Selecția se aplică acestui export, în ordinea proiectului.
+4. Alege text cu sau fără note, doar notele de subsol și de final sau doar notele din Inspector. Pentru exportul exclusiv al notelor, documentele fără note sunt omise. Formatul poate genera și titluri de secțiune.
+5. **Previzualizare** afișează conținutul. Paginarea și aspectul pot varia în fișierul final. **Probă înainte de export** verifică separat titlurile și cuprinsul. Închide proba pentru a reveni la alegeri.
+6. Apasă **Compilează în PDF…** sau butonul pentru formatul ales. Alege numele și destinația. După scriere apare calea fișierului.
+
+**Conținut și opțiuni** revine la configurarea proiectului. În Opțiuni, alegerea specifică formatului are prioritate față de valorile generale. Verifică rezumatul de sus când schimbi formatul. **Salvează setările în proiect** păstrează configurația. Bifele din lista avansată de conținut se aplică în proiect.
+
+## Fișiere separate
+
+**Exportă documente / OPML / CSV** permite exportul individual al documentelor. Notele de lucru și sinopsisul sunt opționale. Pentru o imagine din proiect, deschide-o și alege **Salvează imaginea ca…**. Se copiază originalul.
+
+## Performanță
+
+Numărarea versiunilor salvate se face asincron. La schimbarea proiectului, aplicația oprește scanarea veche și calibrarea în curs. Pentru diagnostic, slow-ipc.json din profilul aplicației înregistrează local până la 50 de operații sincrone lente pe sesiune, cu ora, numele operației și durata. Nu include căi sau conținutul cărții. Cauza completă a blocajului intermitent rămâne în investigare.

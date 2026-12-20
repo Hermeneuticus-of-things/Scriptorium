@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld('api', {
   teamWrite: (dir, name, text, opts) => call('team:write', dir, name, text, opts),
   importScriv: () => call('import:scriv'),
   importFile: (mode, separator, opts) => call('import:file', mode, separator, opts),
+  saveImage: (dir,file) => call('media:saveImage',dir,file),
   readMedia: (dir, file) => call('media:read', dir, file),
   liveControl: (dir, opts) => call('live:control', dir, opts),
   liveReply: (dir, response) => call('live:reply', dir, response),

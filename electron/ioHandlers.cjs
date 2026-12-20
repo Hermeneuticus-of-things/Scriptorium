@@ -212,7 +212,7 @@ module.exports = function register({ handle, dialog, BrowserWindow, store, asser
     const ids = Array.isArray(options.ids) && options.ids.length ? options.ids : null;
     const fmt = printFormats.formatHtml(setup, project, readerFor(dir), { ids });
     if (fmt) return printSetup.applyToHtml(fmt, setup, project);
-    const html = compile.compileHtml(project, readerFor(dir), { ids, documentTitles: true, folderHeadings: true, titlePage: false, separator: '', projectDir: dir, target: 'pdf' });
+    const html = compile.compileHtml(project, options.selectionContent==='inspector' ? id=>store.readDoc(dir,id,'notes') : readerFor(dir), { ids, documentTitles: true, folderHeadings: true, titlePage: false, separator: '', projectDir: dir, target: 'pdf' });
     return printSetup.applyToHtml(html, setup, project);
   };
   const hiddenWindow = () => new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });

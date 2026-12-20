@@ -27,7 +27,7 @@ const ro = {
   // commands
   'cmd.wordFrequency': 'Frecvența cuvintelor', 'cmd.save': 'Salvează acum', 'cmd.compile': 'Compilează…', 'cmd.import': 'Importă Word / text / Markdown…',
   'cmd.importFiles': 'Importă fișiere (RTF, ODT, HTML, Fountain, media)…', 'cmd.importOpml': 'Importă OPML…',
-  'cmd.importWeb': 'Importă pagină web…', 'cmd.exportFiles': 'Exportă documente / OPML / CSV…', 'cmd.saveAs': 'Salvează ca…',
+  'cmd.importWeb': 'Importă pagină web…', 'cmd.exportFiles': 'Exportă documente / OPML / CSV…', 'cmd.saveAs': 'Salvează ca proiect nou și deschide copia…',
   'cmd.nameGen': 'Generator de nume…', 'cmd.scratchpad': 'Ciorne (Scratchpad)', 'cmd.speech': 'Panou voce',
   'cmd.scriptOff': 'Mod scenariu: dezactivat', 'cmd.exportFdx': 'Exportă scenariu .fdx…', 'cmd.exportFountain': 'Exportă scenariu Fountain…',
   'cmd.floatInspector': 'Inspector plutitor (compoziție)',
@@ -294,7 +294,7 @@ const en = {
   'cmd.findNext': 'Find next', 'cmd.findPrev': 'Find previous', 'cmd.findUseSel': 'Use selection for find', 'cmd.findFormat': 'Find by formatting…',
   'cmd.wordFrequency': 'Word frequency', 'cmd.save': 'Save now', 'cmd.compile': 'Compile…', 'cmd.import': 'Import Word / text / Markdown…',
   'cmd.importFiles': 'Import files (RTF, ODT, HTML, Fountain, media)…', 'cmd.importOpml': 'Import OPML…',
-  'cmd.importWeb': 'Import web page…', 'cmd.exportFiles': 'Export documents / OPML / CSV…', 'cmd.saveAs': 'Save as…',
+  'cmd.importWeb': 'Import web page…', 'cmd.exportFiles': 'Export documents / OPML / CSV…', 'cmd.saveAs': 'Save as new project and open copy…',
   'cmd.nameGen': 'Name generator…', 'cmd.scratchpad': 'Scratchpad', 'cmd.speech': 'Voice panel',
   'cmd.scriptOff': 'Script mode: off', 'cmd.exportFdx': 'Export screenplay (.fdx)…', 'cmd.exportFountain': 'Export Fountain script…',
   'cmd.floatInspector': 'Floating Inspector (composition)',
