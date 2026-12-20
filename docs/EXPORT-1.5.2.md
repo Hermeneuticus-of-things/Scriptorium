@@ -6,12 +6,12 @@
 
 1. Alege **Fișier → Compilează** și formatul dorit.
 2. Apasă **Doar manuscrisul** pentru documentele bifate din Manuscris, fără dosarele suplimentare de început și final, copertă, cuprins automat, pagină de titlu sau note de subsol. Rămân imaginile din text și orice document bifat care face deja parte din Manuscris, inclusiv un glosar aflat acolo.
-3. Pentru control individual alege **Aleg dosare și documente**. Caută după titlu. Bifa de lângă dosar alege doar elementul respectiv. **Include tot grupul** adaugă și conținutul. Poți combina documente din dosare diferite. Șterge căutarea și activează **Arată doar ce am ales** pentru verificare. Selecția se aplică acestui export, în ordinea proiectului.
+3. Pentru control individual alege **Aleg dosare și documente**. Extinde dosarul cu săgeata sau caută după titlu, inclusiv în dosare restrânse. Bifa de lângă dosar alege doar elementul respectiv. **Include tot grupul** adaugă și conținutul. Poți combina documente din dosare diferite. Șterge căutarea și activează **Arată doar ce am ales** pentru verificare. Selecția se aplică acestui export, în ordinea proiectului.
 4. Alege text cu sau fără note, doar notele de subsol și de final sau doar notele din Inspector. Pentru exportul exclusiv al notelor, documentele fără note sunt omise. Formatul poate genera și titluri de secțiune.
 5. **Previzualizare** afișează conținutul. Paginarea și aspectul pot varia în fișierul final. **Probă înainte de export** verifică separat titlurile și cuprinsul. Închide proba pentru a reveni la alegeri.
 6. Apasă **Compilează în PDF…** sau butonul pentru formatul ales. Alege numele și destinația. După scriere apare calea fișierului.
 
-**Conținut și opțiuni** revine la configurarea proiectului. În Opțiuni, alegerea specifică formatului are prioritate față de valorile generale. Verifică rezumatul de sus când schimbi formatul. **Salvează setările în proiect** păstrează configurația. Bifele din lista avansată de conținut se aplică în proiect.
+**Conținut și opțiuni** revine la configurarea proiectului. În Opțiuni, alegerea specifică formatului are prioritate față de valorile generale. Verifică rezumatul de sus când schimbi formatul. **Salvează setările în proiect** păstrează configurația. Deschide **Documente și secțiuni** pentru bifele permanente și tipul de secțiune. Poți restrânge lista oricând. **Aspect** păstrează formatele și așezările de secțiuni.
 
 ## Fișiere separate
 

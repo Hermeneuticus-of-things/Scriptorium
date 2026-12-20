@@ -77,6 +77,7 @@ const ROOT = path.join(__dirname, '../..');
       }
     };
     const choose=dlg.locator('.cd-choose');
+    await dlg.locator('.text-grow').click();
     await choose.click();
     assert(await dlg.locator('.cd-actions .primary').isDisabled());
     await dlg.locator('.picker-item label').filter({hasText:'Current heading'}).locator('input').check();
@@ -93,6 +94,7 @@ const ROOT = path.join(__dirname, '../..');
       assert(!excluded.test(html),mode);
       await choose.click();
     }
+    await dlg.locator('.picker-tools input[type=search]').fill('Glossary');
     await dlg.locator('.picker-item label').filter({hasText:'Glossary'}).locator('input').check();
     await dlg.locator('.cd-top select').first().selectOption('html');
     const target=path.join(temp,'chosen.html');
@@ -113,6 +115,8 @@ const ROOT = path.join(__dirname, '../..');
     await proofButton.click();
     await dlg.locator('.cd-title-proof').waitFor();
     assert.equal(await preview.count(),0);
+    assert(await dlg.evaluate(el=>el.classList.contains('text-expanded')));
+    await dlg.locator('.text-grow').click();
     await dlg.locator('.cd-only').click();
     await checkPreview(false);
     const pdfTarget=path.join(temp,'manuscript.pdf');

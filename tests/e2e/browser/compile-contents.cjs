@@ -9,6 +9,7 @@ const { open, check, done, menuCmd } = require('./_helpers.cjs');
   await dlg.waitFor({ timeout: 3000 });
   check('compile window opens', await dlg.isVisible());
 
+  await dlg.locator('.cd-top button').filter({hasText:'Aspect'}).click();
   // formats
   const names = await dlg.locator('.cd-formats li button').allInnerTexts();
   for (const n of ['Roman cu părți numerotate', 'Non-ficțiune', 'Povestire', 'Scenariu de film', 'Piesă de teatru', 'Poezie', 'E-book ficțiune', 'Exemplar de corectură']) {
@@ -17,6 +18,8 @@ const { open, check, done, menuCmd } = require('./_helpers.cjs');
   await dlg.locator('.cd-formats li button', { hasText: 'Scenariu de film' }).click();
   check('script preset tells its intended output', (await dlg.locator('.cd-formats').innerText()).includes('Final Draft'));
   await dlg.locator('.cd-formats li button', { hasText: 'Manuscris standard' }).click();
+  await dlg.locator('.cd-top button').filter({hasText:'Conținut și opțiuni'}).click();
+  await dlg.locator('.cd-document-list summary').click();
 
   // Contents table
   const table = dlg.locator('table.cd-contents');
@@ -53,7 +56,7 @@ const { open, check, done, menuCmd } = require('./_helpers.cjs');
   // Options tab
   await dlg.locator('[role=tab]', { hasText: 'Opțiuni' }).click();
   const opt = dlg.locator('.cd-panel').first();
-  check('back matter select', await opt.getByText('Materie de final (back matter)').first().isVisible());
+  check('back matter select', await opt.locator('.cd-per-output').getByText('Materie de final (back matter)').first().isVisible());
   check('per-output front matter select', (await opt.locator('.cd-per-output select').count()) === 2);
   check('inverted filter checkbox', await opt.getByText('Exclude ce corespunde filtrelor').isVisible());
   check('open after compiling checkbox (desktop only)', (await opt.getByText('Deschide fișierul după compilare').count()) >= 0);
@@ -73,6 +76,7 @@ const { open, check, done, menuCmd } = require('./_helpers.cjs');
   await dlg.locator('[role=tab]', { hasText: 'Opțiuni' }).click();
   check('contents title kept in the project settings', (await dlg.locator('.cd-toc input').first().inputValue()) === 'Sumar');
 
+  await dlg.locator('.cd-top button').filter({hasText:'Aspect'}).click();
   // export the format (browser: download)
   const dl = page.waitForEvent('download', { timeout: 3000 }).catch(() => null);
   await dlg.locator('button', { hasText: 'Exportă formatul…' }).click();

@@ -156,10 +156,10 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   const [output, setOutput] = useState(pc.output || 'docx');
   const [scope, setScope] = useState(pc.scope || 'draft');
   const labelFor = (ro, en) => uiLocale().startsWith('en') ? en : ro;
-  const [picked, setPicked] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [custom, setCustom] = useState(false);
   const [mode, setMode] = useState('body');
   const rows = useMemo(()=>exportRows(project.tree),[project.tree]);
-  const custom = picked !== null;
   const invalid = custom ? !picked.length : (scope==='selection' && !selectionIds.length);
   const [bookNotes, setBookNotes] = useState(pc.bookNotes !== false);
   const [layoutView, setLayoutView] = useState(false);
@@ -469,7 +469,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   };
 
   // Bind the proof to the options visible when it was requested. Show no stale rows after edits.
-  const proofKey = JSON.stringify([project, selectionIds, settings(), format, projReps, picked, mode]);
+  const proofKey = JSON.stringify([project, selectionIds, settings(), format, projReps, custom, picked, mode]);
   useEffect(()=>{setDone('');}, [output, picked, mode, scope, frontByOut, backByOut, bookNotes]);
   const preview = previewKey === proofKey ? previewHtml : null;
   const [proofResult, setProofResult] = useState(null);
@@ -541,7 +541,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
   const back = effectiveFolder(backByOut, backMatterId);
   const extras = [front, back].filter(Boolean);
   const manuscriptOnly = () => {
-    setPicked(null);
+    setCustom(false);
     setScope('draft');
     setFrontByOut(m => ({...m, [outKey]: '-'}));
     setBackByOut(m => ({...m, [outKey]: '-'}));
@@ -705,7 +705,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className={`modal wide compile-dialog long-text-window${preview !== null ? ' with-preview' : proof ? ' with-proof' : layoutView ? ' with-layouts' : custom ? ' with-picker' : ''}`} role="dialog" aria-label={tr('ui.compileDialog.compileaza')} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal wide compile-dialog long-text-window`} data-view={preview !== null ? 'preview' : proof ? 'proof' : layoutView ? 'layouts' : custom ? 'picker' : 'contents'} role="dialog" aria-label={tr('ui.compileDialog.compileaza')} onClick={(e) => e.stopPropagation()}>
         <style>{CSS}</style>
         <h2>{labelFor('Compilează cartea într-un singur fișier', 'Compile book to one file')}</h2>
         <div className="cd-top">
@@ -718,10 +718,10 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
             </select>
           </label>
           <button type="button" className="cd-choose" aria-pressed={custom && !layoutView && !proof && preview===null} disabled={busy} onClick={()=>{
-            setPicked(picked || []); setLayoutView(false); setPreview(null); setProofResult(null);
+            setCustom(true); setLayoutView(false); setPreview(null); setProofResult(null);
           }}>{labelFor('Aleg dosare și documente','Choose folders and documents')}</button>
           <button type="button" className="cd-only" disabled={busy} onClick={manuscriptOnly}>{labelFor('Doar manuscrisul', 'Manuscript only')}</button>
-          <button type="button" onClick={()=>{setPicked(null);setLayoutView(false);setProofResult(null);setPreview(null);}} aria-pressed={!custom && !layoutView && !proof && preview === null}>{labelFor('Conținut și opțiuni','Contents and options')}</button>
+          <button type="button" onClick={()=>{setCustom(false);setLayoutView(false);setProofResult(null);setPreview(null);}} aria-pressed={!custom && !layoutView && !proof && preview === null}>{labelFor('Conținut și opțiuni','Contents and options')}</button>
           <button type="button" onClick={()=>{setLayoutView(true);setProofResult(null);setPreview(null);}} aria-pressed={layoutView && !proof && preview === null}>{labelFor('Aspect','Layout')} · {builtinName('format',format)}</button>
         </div>
         <div className="cd-summary" role="status">
@@ -739,7 +739,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
           </>}
         </div>
         <div className="cd-body">
-          {custom && !layoutView && !proof && preview===null && <ExportPicker rows={rows} picked={picked} setPicked={setPicked} mode={mode} setMode={setMode} selection={selectionIds} l={labelFor}/>}
+          <ExportPicker rows={rows} picked={picked} setPicked={setPicked} mode={mode} setMode={setMode} selection={selectionIds} l={labelFor}/>
           <aside className="cd-formats">
             <h3>{tr('ui.compileDialog.formate')}</h3>
             <ul>
@@ -917,6 +917,8 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                       <input type="checkbox" disabled={blocked} checked={!blocked && node.includeInCompile!==false} onChange={e=>setNodeField(node.id,{includeInCompile:e.target.checked})}/>{node.title}
                     </label>)}
                   </fieldset>)}
+                  <details className="cd-document-list">
+                  <summary>{labelFor('Documente și secțiuni','Documents and sections')} · {contentItems.length} {labelFor('afișate după filtrare','shown by filter')}</summary>
                   <p className="muted small">{tr('ui.compileDialog.p1.continut_coloane')}</p>
                   <div className="cd-content-filter">
                     <span className="muted small">{tr('ui.compileDialog.p29.arata')}</span>
@@ -986,6 +988,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                       ))}
                     </tbody>
                   </table>
+                  </details>
                 </div>
               )}
 
@@ -1708,7 +1711,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
 const CSS = `
 .modal.compile-dialog.wide {
   display:flex; flex-direction:column; box-sizing:border-box; overflow:hidden;
-  width:min(1100px,96vw); height:min(860px,92vh); max-height:96vh; gap:.55rem;
+  width:min(var(--compile-content-width,1100px),calc(100vw - var(--window-gutter,32px))); height:min(860px,92vh); max-height:96vh; gap:.55rem;
   container-type:inline-size;
 }
 .modal.compile-dialog.wide > :is(h2,.cd-top,.cd-summary,.cd-actions,.ok){flex:none;margin:0}
@@ -1721,7 +1724,9 @@ const CSS = `
 .modal.compile-dialog.wide .cd-summary{display:flex;flex-wrap:wrap;gap:.25rem 1rem;overflow-wrap:anywhere;overflow:auto;max-height:14vh;background:var(--panel);padding:.55rem;border:1px solid var(--line);font-size:.94em}
 .modal.compile-dialog.wide .cd-body{display:flex;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
 .modal.compile-dialog.wide .cd-body > :is(.cd-formats,.cd-layouts,.cd-main){min-width:0;min-height:0;flex:1;overflow:auto}
-.modal.compile-dialog.wide:not(.with-layouts) .cd-body > :is(.cd-formats,.cd-layouts){display:none}
+.modal.compile-dialog.wide:not([data-view=layouts]) .cd-body > :is(.cd-formats,.cd-layouts){display:none}
+.modal.compile-dialog.wide:not([data-view=picker]) .export-picker{display:none}
+.cd-document-list > summary,.cd-main details > summary{cursor:pointer;padding:.6rem;font-weight:600;background:var(--panel);border:1px solid var(--line);margin:.5rem 0}
 .export-picker{display:flex;flex-direction:column;flex:1;min-width:0;gap:.45rem;overflow:auto}
 .export-picker p{margin:.25rem 0}
 .picker-list{flex:1;min-height:110px;overflow:auto;border:1px solid var(--line);padding:.5rem}
@@ -1730,8 +1735,8 @@ const CSS = `
 .picker-item{justify-content:space-between;padding:.35rem;border-bottom:1px solid var(--line)}
 .modal.compile-dialog.wide .picker-tools label:has(input[type=checkbox]),.modal.compile-dialog.wide .picker-item label{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:.45rem;margin:0;}
 .modal.compile-dialog.wide .picker-item label{display:flex;align-items:center;gap:.45rem;overflow-wrap:anywhere;flex:1;cursor:pointer}
-.modal.compile-dialog.wide:is(.with-picker,.with-layouts,.with-preview) .cd-body > .cd-main,
-.modal.compile-dialog.wide.with-proof > .cd-body{display:none}
+.modal.compile-dialog.wide:is([data-view=picker],[data-view=layouts],[data-view=preview]) .cd-body > .cd-main,
+.modal.compile-dialog.wide[data-view=proof] > .cd-body{display:none}
 .modal.compile-dialog.wide .cd-main > .cd-panel,.modal.compile-dialog.wide > .cd-title-proof{flex:1;min-height:0;max-height:none!important;overflow:auto}
 .modal.compile-dialog.wide .cd-title-proof table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
 .modal.compile-dialog.wide .cd-main .row,.modal.compile-dialog.wide .cd-content-filter{flex-wrap:wrap}
@@ -1744,7 +1749,7 @@ const CSS = `
 .modal.compile-dialog.wide > .cd-actions{position:static;margin:0;padding:.6rem 0 0;display:flex;justify-content:flex-end}
 .modal.compile-dialog.wide > .ok{overflow-wrap:anywhere;max-height:8vh;overflow:auto}
 @container(max-width:650px){
- .modal.compile-dialog.wide.with-layouts .cd-body{flex-direction:column}
+ .modal.compile-dialog.wide[data-view=layouts] .cd-body{flex-direction:column}
  .modal.compile-dialog.wide .cd-title-proof table{min-width:670px}
  .modal.compile-dialog.wide .cd-main .cd-tabs button{min-width:auto}
 }
@@ -1782,13 +1787,6 @@ const CSS = `
 .compile-dialog .cd-preview iframe{width:100%;height:100%;min-height:320px;border:0;background:#fff}
 .compile-dialog .cd-actions{position:sticky;bottom:calc(-20px);margin:0 -24px -20px;padding:10px 24px;background:var(--paper,#fff);border-top:1px solid var(--line,#ddd);border-radius:0 0 var(--radius-lg,8px) var(--radius-lg,8px);z-index:2}
 /* Cu preview deschis: formularul și previzualizarea unul lângă altul pe ecrane late; panoul de preview nu lățește dialogul. */
-@media (min-width:1100px){
-  .compile-dialog.with-preview{width:min(1500px,97vw)}
-  .compile-dialog.with-preview .cd-body{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
-  .compile-dialog.with-preview .cd-preview{position:sticky;top:0;height:min(78vh,900px)}
-}
-@media (max-width:1099px){
-  .compile-dialog.with-preview .cd-preview{height:55vh}
-}
+
 .compile-dialog .small{font-size:.85em}
 `;
