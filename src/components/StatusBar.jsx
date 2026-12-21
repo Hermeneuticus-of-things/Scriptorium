@@ -31,7 +31,7 @@ function Progress({ value, max, label }) {
   );
 }
 
-export default function StatusBar({ node, words, chars = 0, selectionCount = 1, totalDraft, draftTarget, sessionWords, sessionTarget, saveState, sync, onSync, team, onTeam, zoom, onZoom }) {
+export default function StatusBar({ manuscript, onStats, node, words, chars = 0, selectionCount = 1, totalDraft, draftTarget, sessionWords, sessionTarget, saveState, sync, onSync, team, onTeam, zoom, onZoom }) {
   const sel = useEditorSelection();
   return (
     <footer className="statusbar">
@@ -40,7 +40,9 @@ export default function StatusBar({ node, words, chars = 0, selectionCount = 1, 
       {selectionCount > 1 && <span>{t('ui.app.x_documente_selectate', { length: selectionCount })}</span>}
       {node && node.target > 0 && <Progress value={words} max={node.target} label={t('ui.inspector.tinta_document')} />}
       <span className="spacer" />
-      <span>{t('ui.statusBar.draft')}: {totalDraft.toLocaleString(uiLocale())} {t('ui.inspector.cuvinte')}</span>
+      <button type="button" onClick={onStats} title={t('cmd.stats')} onMouseDown={e=>e.preventDefault()}>
+        {t('ui.statusBar.draft')} · {manuscript == null ? t('cmd.stats') : manuscript.toLocaleString(uiLocale()) + ' ' + t('ui.inspector.cuvinte')}
+      </button>
       <Progress value={totalDraft} max={draftTarget} label={t('ui.statusBar.carte')} />
       <Progress value={sessionWords} max={sessionTarget} label={t('ui.statusBar.session')} />
       {team && (

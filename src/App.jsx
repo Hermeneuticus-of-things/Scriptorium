@@ -59,7 +59,7 @@ import { TOP_ITEMS, topItemAvailable, toolbarPrefs, setFormatLayout } from './li
 import ToolbarCustomizeDialog from './components/ToolbarCustomizeDialog.jsx';
 import { measure, mediaNode, opmlToNodes, targetCrossed } from './lib/panelsExtra.js';
 import { timestampHtml, formatTimestamp, dragHasFiles } from './lib/researchMedia.js';
-import { deadlinePlan } from './lib/stats.js';
+import { deadlinePlan, htmlToPlain, countText } from './lib/stats.js';
 import { publishSession, unpublishSession, combinedSession, sessionDelta } from './lib/smallWindows.js';
 import { captureLayout, upsertLayout, OUTLINER_COLUMNS_KEY } from './lib/layouts.js';
 import { TextStatsPanel } from './components/StatisticsDialog.jsx';
@@ -953,7 +953,10 @@ export default function App({ api: apiProp }) {
     const counted = onlyCompiled ? compiledNodes(project.tree[0]) : flatten(project.tree[0].children || []);
     const tWords = counted.reduce((s, n) => s + (counts[n.id] || 0), 0);
     const tChars = counted.reduce((s, n) => s + charsOf(n.id, docs[n.id]), 0);
-    return { draft: sumWords(project.tree[0], counts), total, tWords, tChars, draftChars: tChars };
+    const bodies = flatten(project.tree[0].children || []).filter(n => n.type === 'text');
+    const manuscript = bodies.every(n => counts[n.id] !== undefined && docs[n.id] !== undefined)
+      ? bodies.reduce((sum,n) => sum + counts[n.id], 0) : null;
+    return { manuscript, draft: sumWords(project.tree[0], counts), total, tWords, tChars, draftChars: tChars };
   }, [project, counts, docs, charsOf]);
 
   // Session start by the reset rule: at every open, at midnight (kept across opens the same day),
@@ -2946,7 +2949,7 @@ export default function App({ api: apiProp }) {
   // Caret on a paragraph with an identifiable style (named style or bare heading): enables the
   // Format › style navigation commands (aplicația de referință §17.4.1). Reported on transitions by Editor.
   const [stylePara, setStylePara] = useState(false);
-  const statusChars = useMemo(() => htmlToText(selectedHtml).replace(/\s+/g, ' ').trim().length, [selectedHtml]);
+  const statusChars = useMemo(() => countText(htmlToPlain(selectedHtml)).chars, [selectedHtml]);
   const projectStyles = stylesOf(project);
 
   const allKeywords = useMemo(() => {
@@ -4975,6 +4978,8 @@ export default function App({ api: apiProp }) {
         chars={selected && !isFolderView ? statusChars : 0}
         selectionCount={selectedIds.size}
         totalDraft={draftValue}
+        manuscript={totals.manuscript}
+        onStats={openProjectStatistics}
         draftTarget={project.targets?.draft || 0}
         sessionWords={sessionValue}
         sessionTarget={sessionTargetValue}

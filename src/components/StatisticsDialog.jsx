@@ -95,8 +95,8 @@ export default function StatisticsDialog({ passage = '', currentId, calibration,
                 <dl>
                   <dt>{fmt(st.words)}</dt><dd>{t('ui.inspector.cuvinte')}</dd>
                   <dt>{fmt(st.chars)}</dt><dd>{t('ui.statisticsDialog.caractere_cu_spatii')}</dd>
-                  <dt>~{fmt(Math.round((st.words || 0) / 250))}</dt><dd>{t('ui.statisticsDialog.pagini_tiparite')}</dd>
-                  <dt>~{fmt(Math.round((st.words || 0) / 300))}</dt><dd>{t('ui.statisticsDialog.pagini_carte_aprox')}</dd>
+                  <dt>~{fmt(Math.ceil(st.words / 250))}</dt><dd>{t('ui.statisticsDialog.pagini_tiparite')}</dd>
+                  <dt>~{fmt(st.pagesPaperback)}</dt><dd>{t('ui.statisticsDialog.pagini_carte_aprox')}</dd>
                   <dt>~{fmt(minutes(st.words))}</dt><dd>{t('ui.statisticsDialog.minute_de_lectura')}</dd>
                 </dl>
               ) : (
@@ -105,7 +105,7 @@ export default function StatisticsDialog({ passage = '', currentId, calibration,
             </section>
           ))}
         </div>
-        <p className="muted small">{t('ui.statisticsDialog.aproximativ')}</p>
+        <p className="muted small">{local('Paginile și timpul de lectură sunt estimări rotunjite în sus. Identificarea frazelor și a părților de vorbire este orientativă.', 'Pages and reading times are estimates rounded up. Sentence boundaries and parts of speech are approximate.')}</p>
 
         <details className="stats-text-details" open={textOpen} onToggle={(e) => setTextOpen(e.currentTarget.open)}>
           <summary>{t('ui.statisticsDialog.statistici_de_text')}</summary>
@@ -123,12 +123,12 @@ export default function StatisticsDialog({ passage = '', currentId, calibration,
             <div><strong>{fmt(stats.words)}</strong><span>{t('ui.inspector.cuvinte')}</span></div>
             <div><strong>{fmt(stats.chars)}</strong><span>{t('ui.statisticsDialog.caractere_cu_spatii')}</span></div>
             <div><strong>{fmt(stats.charsNoSpaces)}</strong><span>{t('ui.statisticsDialog.caractere_fara_spatii')}</span></div>
-            <div><strong>{fmt(stats.sentences)}</strong><span>{t('ui.stats.fraze')}</span></div>
+            <div><strong>≈ {fmt(stats.sentences)}</strong><span>{t('ui.stats.fraze')}</span></div>
             <div><strong>{fmt(stats.paragraphs)}</strong><span>{t('ui.stats.paragrafe')}</span></div>
             <div><strong>{fmt(stats.documents)}</strong><span>{t('ui.advancedSearchDialog.documente')}</span></div>
-            <div><strong>{fmt(stats.pagesPaperback)}</strong><span>{t('ui.statisticsDialog.pagini_carte_300_cuvinte_pagina')}</span></div>
-            <div><strong>{fmt(stats.pagesPrinted)}</strong><span>{t('ui.statisticsDialog.pagini_standard_1800_caractere')}</span></div>
-            <div><strong>{fmt(minutes(stats.words))}</strong><span>{t('ui.statisticsDialog.minute_de_lectura')}</span></div>
+            <div><strong>≈ {fmt(stats.pagesPaperback)}</strong><span>{t('ui.statisticsDialog.pagini_carte_300_cuvinte_pagina')}</span></div>
+            <div><strong>≈ {fmt(stats.pagesPrinted)}</strong><span>{t('ui.statisticsDialog.pagini_standard_1800_caractere')}</span></div>
+            <div><strong>≈ {fmt(minutes(stats.words))}</strong><span>{t('ui.statisticsDialog.minute_de_lectura')}</span></div>
           </div>
         )}
 

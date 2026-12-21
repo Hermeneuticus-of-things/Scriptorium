@@ -1,6 +1,10 @@
+import { decodeHTMLStrict } from 'entities';
 // Pure statistics helpers for Pneuma Sofer (no DOM, no Node APIs).
 
-const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’-]*/gu;
+export function countWords(text) {
+  return (String(text || '').normalize('NFC').match(WORD_RE) || []).length;
+}
 
 /** Common Romanian function words (lowercase, with diacritics). */
 export const ROMANIAN_STOPWORDS = new Set(`
@@ -24,18 +28,6 @@ le-a l-a i-a mi-a ți-a ne-a v-a
 alt altă alți alte altceva altcineva
 ceea cea cel cei cele
 `.trim().split(/\s+/));
-
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'", nbsp: ' ' };
-
-function decodeEntities(s) {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
-    const k = e.toLowerCase();
-    if (k in ENTITIES) return ENTITIES[k];
-    if (k.startsWith('#x')) return String.fromCodePoint(parseInt(k.slice(2), 16));
-    if (k.startsWith('#')) return String.fromCodePoint(parseInt(k.slice(1), 10));
-    return m;
-  });
-}
 
 /** Removes `<span data-footnote|data-annotation ...>...</span>` incl. nested spans. */
 function stripSkippedSpans(html) {
@@ -67,9 +59,9 @@ export function htmlToPlain(html) {
   s = s.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '');
   s = stripSkippedSpans(s);
   s = s.replace(/<br\s*\/?>/gi, '\n');
-  s = s.replace(/<\/?(p|div|h[1-6]|li|ul|ol|blockquote|pre|tr|table|section|article|hr)\b[^>]*>/gi, '\n');
+  s = s.replace(/<\/?(p|div|h[1-6]|li|ul|ol|blockquote|pre|td|th|tr|table|section|article|hr)\b[^>]*>/gi, '\n');
   s = s.replace(/<[^>]+>/g, '');
-  s = decodeEntities(s);
+  s = decodeHTMLStrict(s).replace(/\u00a0/g, ' ').normalize('NFC');
   // Trailing blanks per line, trimmed without a regex: /[ \t\u00a0]+\n/ is quadratic on long runs.
   const lines = s.split('\n').map((l) => {
     let e = l.length;
@@ -85,7 +77,7 @@ export function htmlToPlain(html) {
  * @returns {{words:number, chars:number, charsNoSpaces:number, sentences:number, paragraphs:number}}
  */
 export function countText(text) {
-  const t = text || '';
+  const t = (text || '').normalize('NFC');
   const words = (t.match(WORD_RE) || []).length;
   return {
     words,
@@ -98,6 +90,8 @@ export function countText(text) {
 
 function splitSentences(text) {
   return (text || '')
+    // Titles before names do not end a sentence. Keep the line boundaries.
+    .replace(/\b(dr|prof|dl|dna|mr|mrs|ms)\.(?=[ \t]+\p{Lu})/giu, '$1')
     .split(/(?<=[.!?…])\s+|\n+/u)
     .filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
@@ -162,7 +156,7 @@ export function projectText(project, docs, opts = {}) {
  * @returns {{word:string, count:number, percent:number}[]}
  */
 export function wordFrequency(text, { minLength = 4, stopwords = ROMANIAN_STOPWORDS, limit = 100 } = {}) {
-  const all = (text || '').match(WORD_RE) || [];
+  const all = (text || '').normalize('NFC').match(WORD_RE) || [];
   const map = new Map();
   for (const raw of all) {
     const w = raw.toLocaleLowerCase('ro-RO').replace(/['’-]+$/u, '').replace(/ş/g, 'ș').replace(/ţ/g, 'ț');
@@ -215,7 +209,7 @@ const LONG_WORD_CHARS = 14;
  *   grade:number, band:'na'|'easy'|'medium'|'hard'|'veryHard'}}
  */
 export function readability(text, { longSentence = LONG_SENTENCE_WORDS, longWord = LONG_WORD_CHARS } = {}) {
-  const words = (text || '').match(WORD_RE) || [];
+  const words = (text || '').normalize('NFC').match(WORD_RE) || [];
   const sentences = splitSentences(text);
   const nW = words.length;
   const nS = sentences.length;
