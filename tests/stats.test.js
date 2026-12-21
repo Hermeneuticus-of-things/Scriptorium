@@ -138,3 +138,21 @@ describe('deadlinePlan', () => {
     expect(o.daysLeft).toBe(0);
   });
 });
+
+describe('Consistent counts across views', () => {
+  it.each([
+    ['<p>ma\u0306r măr</p>',2],
+    ['<table><tr><td>alb</td><td>negru</td></tr></table>',2],
+    ['<p>unu&mdash;doi</p>',2],
+    ['<p>Ana <span data-annotation="x">nota mea</span> vine.</p>',2],
+    ['<p>Ana s-a dus într-o zi.</p>',5]
+  ])('counts %s', async (html,n) => {
+    const {wordCount}=await import('../src/lib/text.js');
+    expect(wordCount(html)).toBe(n);
+    expect(countText(htmlToPlain(html)).words).toBe(n);
+  });
+  it('handles titles and canonical equivalents',()=>{
+    expect(countText('Dr. Pop a venit. Ana pleacă.').sentences).toBe(2);
+    expect(wordFrequency('ma\u0306r măr',{minLength:1})[0].count).toBe(2);
+  });
+});

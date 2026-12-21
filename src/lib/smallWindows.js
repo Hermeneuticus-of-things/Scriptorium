@@ -1,3 +1,4 @@
+import { countText } from './stats.js';
 // Pure helpers for the small windows (P11): writing history, statistics tables, scratchpad notes,
 // session totals across projects, composition-bar progress.
 
@@ -48,17 +49,11 @@ export const frequencyCsv = (rows) => toCsv([['word', 'count', 'percent'], ...(r
 
 /** Quick text statistics for a piece of plain text (the selection). */
 export function quickTextStats(text, wordsPerPage = 250) {
-  const s = String(text || '');
-  const words = (s.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu) || []).length;
-  const sentences = s.trim() ? (s.match(/[^.!?…]+(?:[.!?…]+|$)/g) || []).filter((x) => /[\p{L}\p{N}]/u.test(x)).length : 0;
-  const paragraphs = s.split(/\n\s*\n|\n/).filter((p) => p.trim()).length;
+  const counts = countText(text);
+  const { words, sentences } = counts;
   return {
-    words,
-    chars: s.length,
-    charsNoSpaces: s.replace(/\s/g, '').length,
-    sentences,
-    paragraphs,
-    pages: Math.round((words / Math.max(1, wordsPerPage)) * 10) / 10,
+    ...counts,
+    pages: Math.ceil(words / Math.max(1, wordsPerPage)),
     readingMinutes: Math.ceil(words / 230),
     averageSentence: sentences ? Math.round((words / sentences) * 10) / 10 : 0,
   };

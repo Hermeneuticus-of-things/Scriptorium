@@ -1,3 +1,5 @@
+import { countWords, htmlToPlain } from './stats.js';
+export { countWords };
 import { t as tr } from './i18n.js';
 // Text simplu din HTML, echivalent cu varianta DOM (textContent), dar fără parsarea
 // întregului markup: pe cărți mari htmlToText era apelat per document la deschidere și
@@ -29,13 +31,8 @@ export function htmlToText(html) {
   return s;
 }
 
-export function countWords(text) {
-  const words = (text || '').normalize('NFC').match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’-]*/gu);
-  return words ? words.length : 0;
-}
-
 export function wordCount(html) {
-  return countWords(htmlToText(html));
+  return countWords(htmlToPlain(html));
 }
 
 export function newNode(type, title) {
@@ -64,7 +61,7 @@ export function textToHtml(text) {
 // Word and character count of a text selection (status bar). Characters exclude line breaks.
 export function selectionStats(text) {
   const t = String(text || '');
-  return { words: countWords(t), chars: t.replace(/[\r\n]+/g, '').length };
+  return { words: countWords(t), chars: [...t.normalize('NFC').replace(/[\r\n]+/g, '')].length };
 }
 
 // The selected text when the DOM selection lies inside an editor (ProseMirror) area, else ''.
