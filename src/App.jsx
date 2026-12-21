@@ -1946,12 +1946,8 @@ export default function App({ api: apiProp }) {
   };
   const openScrivenings = (title, ids) => {
     if (!ids.length) return setToast(tr('ui.app.nimic_de_afisat_in_scrivenings'));
-    loadAllDocs()
-      .then(() => {
-        setScrivList({ title, ids });
-        setView('editor');
-      })
-      .catch(report);
+    setScrivList({ title, ids });
+    setView('editor');
   };
   const selectedText = () => (editorRefs.current.get(activeId.current) || editorRefs.current.get(selectedId))?.getSelectionText() || '';
   // Read aloud from the right-click menu (uses the local Mihai voice when installed, else system voices).
@@ -3338,6 +3334,24 @@ export default function App({ api: apiProp }) {
   // AI is optional: with it off, every feature that needs Claude is hidden and nothing else changes.
   const aiEnabled = settings.aiEnabled !== false && settings.hasApiKey === true;
   // Loads every text document of the project into memory (views and AI jobs over the whole book).
+  const loadSections = async (ids, active) => {
+    const have = docsNow();
+    const loaded = {};
+    const failed = [];
+    await Promise.all(ids.filter(id => have[id] === undefined).map(async id => {
+      try {
+        const html = await api.readDoc(dir, id, 'docs');
+        if (typeof html !== 'string') throw Error('Invalid document response');
+        loaded[id] = html;
+      } catch { failed.push(id); }
+    }));
+    if (!active() || dirNowRef.current !== dir) return [];
+    for (const [id, html] of Object.entries(loaded)) {
+      if (docsNow()[id] === undefined) diskDocs.current.set(id, html);
+    }
+    if (Object.keys(loaded).length) setDocs(d => ({ ...loaded, ...d }));
+    return failed;
+  };
   const loadAllDocs = async () => {
     const loaded = {};
     const have = docsNow();
@@ -4571,7 +4585,8 @@ export default function App({ api: apiProp }) {
             )}
             {isFolderView && (
               <Scrivenings
-                key={`${scrivList ? scrivList.ids.join(',') : selected?.id}-${smartQuotes}-${corrKey}`}
+                key={`${dir}-${scrivList ? scrivList.ids.join(',') : selected?.id}-${smartQuotes}-${corrKey}`}
+                loadSections={loadSections}
                 corrections={corrections}
                 styles={projectStyles}
                 defaultFormatting={project.defaultFormatting}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Editor from './Editor.jsx';
 import { t } from '../lib/i18n.js';
 
@@ -6,7 +6,26 @@ import { t } from '../lib/i18n.js';
 // `title` names the set (a folder, a multiple selection, a collection, search results).
 // showTitles / showSeparators toggle the section titles and the dashed dividers.
 // Each section is a full editor: same autocorrections, styles, default formatting, invisibles and links as the main editor.
-export default function Scrivenings({ title, folder, sections, docs, settings, readOnlyIds, onChange, onFocusSection, registerRef, onOpen, showTitles = true, showSeparators = true, onClose, corrections, styles, defaultFormatting, linkTargets, onOpenLink }) {
+export default function Scrivenings({ title, folder, sections, docs, loadSections, settings, readOnlyIds, onChange, onFocusSection, registerRef, onOpen, showTitles = true, showSeparators = true, onClose, corrections, styles, defaultFormatting, linkTargets, onOpenLink }) {
+  const [failed, setFailed] = useState(new Set());
+  const [retry, setRetry] = useState(0);
+  const sectionKey = JSON.stringify(sections.map(n=>n.id));
+  const loader = useRef(loadSections);
+  loader.current = loadSections;
+  useEffect(() => {
+    let current = true;
+    const ids = JSON.parse(sectionKey);
+    setFailed(new Set());
+    async function read() {
+      for (let i=0; current && i<ids.length; i+=6) {
+        const errors = await loader.current(ids.slice(i,i+6), () => current);
+        if (current && errors.length) setFailed(prev=>new Set([...prev,...errors]));
+      }
+    }
+    void read();
+    return () => { current = false; };
+  }, [sectionKey, retry]);
+  const en = settings.language === 'en';
   const name = title ?? folder?.title ?? '';
   if (sections.length === 0) {
     return <p className="hint">„{name}{t('ui.scrivenings.nu_are_documente_text_apasa')}</p>;
@@ -23,7 +42,14 @@ export default function Scrivenings({ title, folder, sections, docs, settings, r
       </div>
       {sections.map((n) => (
         <div key={n.id} className="scriv-section">
-          <Editor
+          {docs[n.id] === undefined ? (
+            <div className="hint" role="status">
+              <strong>{n.title}</strong> · {failed.has(n.id) ? <>
+                {en ? 'Could not load text.' : 'Textul nu a putut fi încărcat.'}{' '}
+                <button type="button" onClick={()=>setRetry(r=>r+1)}>{en ? 'Retry' : 'Reîncearcă'}</button>
+              </> : (en ? 'Loading text…' : 'Se încarcă textul…')}
+            </div>
+          ) : <Editor
             key={readOnlyIds.has(n.id) ? 'ro' : 'rw'}
             ref={(r) => registerRef(n.id, r)}
             compact
@@ -42,7 +68,7 @@ export default function Scrivenings({ title, folder, sections, docs, settings, r
             onChange={(html) => onChange(n.id, html)}
             onFocus={() => onFocusSection(n.id)}
             onTitleClick={() => onOpen(n.id)}
-          />
+          />}
         </div>
       ))}
     </div>

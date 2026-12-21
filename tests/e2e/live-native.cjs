@@ -58,6 +58,18 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await pause
  const editor=page.locator('.prose .ProseMirror').first();
  await open.waitFor();
  console.log('startup to Home ms',Date.now()-start);
+ const roaming=await app.evaluate(({app})=>app.getPath('appData'));
+ assert.equal(roaming,env.APPDATA);
+ const locks=require(path.join(pkg,'lib/projectInstanceLock.cjs'));
+ const lockRoot=path.join(roaming,'Pneuma Sofer','project-locks');
+ const previous=locks.createProjectInstanceLock({root:lockRoot,pid:process.pid,version:'1.5.1',execPath:exe});
+ assert(previous.claim(dir).ok);
+ await open.click();
+ await until(()=>page.getByText(/deja deschis de altă instanță/).count());
+ assert.equal(previous.ownerOf(dir).pid,process.pid);
+ const dead=Number(execFileSync(process.execPath,['-p','process.pid'],{encoding:'utf8',windowsHide:true}));
+ assert(!locks.processAlive(dead));
+ fs.writeFileSync(previous.fileFor(dir),JSON.stringify({...previous.ownerOf(dir),pid:dead}));
  const t=Date.now();
  await app.evaluate(({ipcMain})=>{
    global.times={};
@@ -70,7 +82,8 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await pause
  });
  await open.click();
  await editor.getByText('Original fixture body.',{exact:true}).waitFor();
- console.log('open ms',Date.now()-t);
+ assert.equal(previous.ownerOf(dir).pid,await app.evaluate(()=>process.pid));
+ console.log('PASS active instance protected, stale lock recovered. Open ms',Date.now()-t);
  const modal=page.locator('.modal .live-settings');
  async function settings(){await invoke('mcpConnect');await modal.waitFor();}
  const button=name=>modal.getByRole('button',{name,exact:true});
@@ -189,7 +202,10 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await pause
  const second=path.join(base,'Other.scribner');
  const other=store.createProject(second,'Other fixture','blank');
  const node=store.newNode('text','Other document');
- other.tree.find(n=>n.root==='draft').children=[node];
+ const group=store.newNode('folder','Read group');
+ group.children=Array.from({length:4},(_,i)=>store.newNode('text','Section '+i));
+ group.children.forEach((n,i)=>store.writeDoc(second,n.id,'docs','<p>Marker '+i+'</p>'));
+ other.tree.find(n=>n.root==='draft').children=[node,group];
  store.writeDoc(second,node.id,'docs','<p>Second project fixture</p>');
  store.saveProject(second,other);
  for(const [target,body] of [[second,'Second project fixture'],[dir,'Original fixture body. LOCAL']]){
@@ -200,6 +216,16 @@ async function until(fn){for(let i=0;i<100;i++){if(await fn())return;await pause
    const started=Date.now();
    await invoke('fileOpenProject');
    await editor.getByText(body,{exact:true}).waitFor();
+   if(target===second){
+     await page.locator('.binder').getByText('Read group',{exact:true}).first().click();
+     const sections=page.locator('.scriv-section .ProseMirror');
+     await until(async()=>await sections.count()===4);
+     assert.deepEqual(await sections.allInnerTexts(),['Marker 0','Marker 1','Marker 2','Marker 3']);
+     assert(group.children.every((n,i)=>store.readDoc(second,n.id)==='<p>Marker '+i+'</p>'));
+     await page.locator('.binder').getByText('Other document',{exact:true}).first().click();
+     await editor.getByText(body,{exact:true}).waitFor();
+     console.log('PASS cold folder, all four texts visible before individual navigation');
+   }
    console.log('File > Open project ms',Date.now()-started,'main tick',await app.evaluate(()=>global.tick));
    await call('get_active_project',{},true);
  }

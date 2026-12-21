@@ -791,7 +791,9 @@ handle('project:open', async (e, dirArg) => {
     /* missing: the open below reports it */
   }
   const processOwner = processClaims.ownerOf(dir);
-  if (processOwner && processOwner.pid !== process.pid) {
+  // A previous instance can exit during an update without releasing its record.
+  // Leave reclamation to claimDir, which checks ownership again before writing.
+  if (processOwner && processOwner.pid !== process.pid && projectInstanceLock.ownerAlive(processOwner)) {
     sendProjectConflict(e.sender, processOwner);
     return null;
   }
