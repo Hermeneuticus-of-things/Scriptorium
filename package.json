@@ -1,7 +1,7 @@
 {
   "name": "pneuma-sofer",
   "productName": "Pneuma Sofer",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "Program de scris pentru cărți lungi: scrii pe bucăți, le aranjezi liber și primești cartea în Word, PDF sau EPUB.",
   "main": "electron/main.cjs",
   "private": true,
@@ -81,6 +81,7 @@
     "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0",
+    "parse5": "8.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

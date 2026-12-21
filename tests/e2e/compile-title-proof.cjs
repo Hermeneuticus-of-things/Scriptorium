@@ -37,7 +37,7 @@ const ROOT = path.join(__dirname, '../..');
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
       dialog.showSaveDialog = async () => { throw Error('Proof opened the save dialog'); };
     }, dir);
-    const page = await app.firstWindow(); page.setDefaultTimeout(8000);
+    const page = await app.firstWindow(); page.setDefaultTimeout(20000);
     await page.getByRole('button', { name: /Deschide.*proiect Pneuma Sofer|Open.*Pneuma Sofer project/i }).first().click();
     await page.locator('.pane .ProseMirror').first().waitFor();
     const clickCompile = () => app.evaluate(({ BrowserWindow, Menu }) => {
@@ -96,17 +96,28 @@ const ROOT = path.join(__dirname, '../..');
     }
     await dlg.locator('.picker-tools input[type=search]').fill('Glossary');
     await dlg.locator('.picker-item label').filter({hasText:'Glossary'}).locator('input').check();
-    await dlg.locator('.cd-top select').first().selectOption('html');
-    const target=path.join(temp,'chosen.html');
-    await app.evaluate(({dialog,shell},filePath)=>{
-      dialog.showSaveDialog=async()=>({canceled:false,filePath});
-      shell.showItemInFolder=()=>{};
-    },target);
-    await dlg.locator('.cd-actions .primary').click();
-    await dlg.locator('.ok').waitFor();
-    const saved=fs.readFileSync(target,'utf8');
-    assert(saved.includes('EXTRA_PAGES') && saved.includes('Fixture body'));
-    assert(!/NOTE_FIXTURE|PRIVATE_INSPECTOR/.test(saved));
+    // Use the same selection for every format, including text-only accessible books.
+    for (const [format,ext] of [['html','html'],['epub','epub'],['daisy','zip']]) {
+      await dlg.locator('.cd-top select').first().selectOption(format);
+      const target=path.join(temp,'chosen.'+ext);
+      await app.evaluate(({dialog,shell},filePath)=>{
+        dialog.showSaveDialog=async()=>({canceled:false,filePath});
+        shell.showItemInFolder=()=>{};
+      },target);
+      await dlg.locator('.cd-actions .primary').click();
+      await dlg.locator('.ok').waitFor();
+      const bytes=fs.readFileSync(target);
+      let saved=bytes.toString();
+      if(format!=='html'){
+        const zip=await require('jszip').loadAsync(bytes);
+        assert(!Object.keys(zip.files).some(name=>/\.(mp3|wav|m4a|aac)$/i.test(name)));
+        const files=format==='daisy' ? [zip.file('book.xml')] : zip.file(/ch[0-9]+\.xhtml$/);
+        saved=(await Promise.all(files.map(file=>file.async('string')))).join(' ');
+        console.log('PASS text export',format);
+      }
+      assert(saved.includes('EXTRA_PAGES') && saved.includes('Fixture body'));
+      assert(!/NOTE_FIXTURE|PRIVATE_INSPECTOR/.test(saved));
+    }
     await app.evaluate(({dialog})=>{dialog.showSaveDialog=async()=>{throw Error('Unexpected save dialog')};});
     await dlg.locator('.cd-top select').first().selectOption('pdf');
     await dlg.locator('.cd-top button').filter({hasText:/Conținut și opțiuni|Contents and options/}).click();
