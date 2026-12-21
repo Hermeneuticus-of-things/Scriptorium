@@ -97,7 +97,7 @@ const ROOT = path.join(__dirname, '../..');
     await dlg.locator('.picker-tools input[type=search]').fill('Glossary');
     await dlg.locator('.picker-item label').filter({hasText:'Glossary'}).locator('input').check();
     // Use the same selection for every format, including text-only accessible books.
-    for (const [format,ext] of [['html','html'],['epub','epub'],['daisy','zip']]) {
+    for (const [format,ext] of [['html','html'],['epub','epub'],['epubtts','tts.epub'],['daisy','zip']]) {
       await dlg.locator('.cd-top select').first().selectOption(format);
       const target=path.join(temp,'chosen.'+ext);
       await app.evaluate(({dialog,shell},filePath)=>{
@@ -111,6 +111,10 @@ const ROOT = path.join(__dirname, '../..');
       if(format!=='html'){
         const zip=await require('jszip').loadAsync(bytes);
         assert(!Object.keys(zip.files).some(name=>/\.(mp3|wav|m4a|aac)$/i.test(name)));
+        if(format==='epubtts'){
+          assert(zip.file(/\.smil$/).length>0);
+          assert((await zip.file('OEBPS/content.opf').async('string')).includes('media-overlay='));
+        }
         const files=format==='daisy' ? [zip.file('book.xml')] : zip.file(/ch[0-9]+\.xhtml$/);
         saved=(await Promise.all(files.map(file=>file.async('string')))).join(' ');
         console.log('PASS text export',format);

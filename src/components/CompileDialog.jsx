@@ -30,6 +30,7 @@ const OUTPUTS = () => ([
   ['docx', 'Word (.docx)'],
   ['pdf', 'PDF'],
   ['epub', labelFor('EPUB 3 · text adaptabil (.epub)', 'EPUB 3 · reflowable (.epub)')],
+  ['epubtts', labelFor('EPUB 3 · lectură TTS cu Media Overlays (.epub)', 'EPUB 3 · TTS Media Overlays (.epub)')],
   ['daisy', 'DAISY 3 · textNCX (.zip)'],
   ['html', tr('ui.compileDialog.html_pagina_web')],
   ['rtf', 'RTF'],
@@ -441,7 +442,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
     if (toc !== null) opts.toc = toc;
     if (scope === 'folder' && rootId) opts.rootId = rootId;
     if (scope === 'selection' && selectionIds.length) opts.ids = [...selectionIds];
-    if (['epub', 'pdf', 'docx'].includes(output) && coverId && api.readMedia) {
+    if (['epub','epubtts', 'pdf', 'docx'].includes(output) && coverId && api.readMedia) {
       const node = images.find((n) => n.id === coverId);
       if (node) opts.coverImage = await toBase64Image(await api.readMedia(dir, node.media.file));
     }
@@ -728,7 +729,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
         </div>
         <div className="cd-summary" role="status">
           {output === 'daisy' && <span>{labelFor('Text și navigare pentru cititor DAISY. Dezarhivează și deschide book.opf. Imaginile sunt înlocuite prin descrieri, dacă există.', 'Text and navigation for DAISY readers. Extract and open book.opf. Images use alternative text where available.')}</span>}
-          {output === 'epub' && <span>{labelFor('Vocea și evidențierea depind de cititorul TTS.', 'Voice and highlighting depend on the TTS reader.')}</span>}
+          {['epub','epubtts'].includes(output) && <span>{labelFor('Vocea și evidențierea depind de cititorul TTS.', 'Voice and highlighting depend on the TTS reader.')}</span>}
           {custom ? <><strong>{outputLabel} · {picked.length} {picked.length===1 ? labelFor('element bifat','selected item') : labelFor('elemente bifate','selected items')}</strong>
             <span>{({body:labelFor('Text și note de subsol','Text with footnotes'),text:labelFor('Text fără note de subsol','Text without footnotes'),footnotes:labelFor('Doar note de subsol și de final','Footnotes and endnotes only'),inspector:labelFor('Doar note din Inspector','Inspector notes only')})[mode]}</span>
             <span>{invalid ? labelFor('Bifează cel puțin un document.','Select a document.') : labelFor('Fără pagini adăugate automat','No automatic extra pages')}</span></> : <>
@@ -739,7 +740,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
           <span>{bookNotes ? labelFor('Cu note de subsol sau de final','With footnotes or endnotes') : labelFor('Fără note de subsol sau de final','Without footnotes or endnotes')}</span>
           {(titlePage ?? format.titlePage) && <span>{labelFor('Pagină de titlu','Title page')}</span>}
           {(toc ?? format.toc) && <span>{labelFor('Cuprins generat','Generated contents')}</span>}
-          {coverId && ['epub','docx','pdf'].includes(output) && <span>{labelFor('Copertă','Cover')}</span>}
+          {coverId && ['epub','epubtts','docx','pdf'].includes(output) && <span>{labelFor('Copertă','Cover')}</span>}
           </>}
         </div>
         <div className="cd-body">
@@ -1061,7 +1062,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                   )}
                   <label className="check">
                     <input type="checkbox" checked={toc ?? Boolean(format.toc)} onChange={(e) => setToc(e.target.checked)} /> {tr('ui.compileDialog.cuprins')}
-                    {output === 'epub' && <span className="muted"> {tr('ui.compileDialog.in_epub_cuprinsul_de_navigare')}</span>}
+                    {['epub','epubtts'].includes(output) && <span className="muted"> {tr('ui.compileDialog.in_epub_cuprinsul_de_navigare')}</span>}
                   </label>
                   {(toc ?? Boolean(format.toc)) && (
                     <div className="row cd-toc">
@@ -1106,7 +1107,7 @@ export default function CompileDialog({ api, dir, project, selectionIds = [], on
                       </label>
                     </fieldset>
                   )}
-                  {['pdf', 'print', 'docx', 'epub', 'html'].includes(output) && (
+                  {['pdf', 'print', 'docx', 'epub', 'epubtts', 'html'].includes(output) && (
                     <fieldset className="cd-fonts">
                       <legend>{tr('ui.compileDialog.p1.fonturi')}</legend>
                       <p className="muted small">{tr('ui.compileDialog.p1.fonturi_nota')}</p>
