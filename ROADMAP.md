@@ -85,6 +85,26 @@ Runner și evidență: `tests/e2e/full-app-runner.cjs`, `full-app-harness.cjs` �
 
 Referință existentă: [Audit Preuma adaptiv](docs/AUDIT-ADAPTIV.md). Această direcție **nu pornește dezvoltarea software acum**; este rezervată pentru după validarea repetată a motorului-pilot și stabilizarea proiectului editorial în curs. Fără dezvoltare paralelă care să îi consume resursele.
 
+
+### P3 strategic — Pneuma Sofer nativ Rust / GPUI și motor editorial comun prin MCP (AMÂNAT)
+
+**Stare: DE DOCUMENTAT / DE PROIECTAT. Decizie de direcție, 26 decembrie 2026. Nu este mandat de implementare imediată, promisiune de versiune sau certificare a compatibilității.**
+
+Obiectiv: pe termen lung, Pneuma Sofer să aibă o interfață desktop nativă în Rust, construită cu [GPUI](https://gpui.rs/), în același limbaj vizual coerent cu HAVIS OS și conform ADL. Transferul motorului editorial validat în Audit Preuma trebuie să fie independent de rescrierea interfeței, de furnizorul AI și de agentul care îl utilizează. Sursele tehnice oficiale pentru fezabilitate sunt [repository-ul GPUI](https://github.com/zed-industries/gpui) și [documentația GPUI](https://gpui.rs/docs/). Suportul pentru platforme și performanța se demonstrează pe produs, nu se deduc din capabilitățile framework-ului.
+
+| ID | Stare | Direcție / criteriu de acceptare |
+|---|---|---|
+| GPUI-01 | AMÂNAT | Inventar de paritate al interfeței și funcțiilor actuale: Binder, editor, formatare bogată, note, comentarii, structură, Inspector, Corkboard, outline, căutare, export/compilare, setări, teme, accesibilitate, colaborare. Nicio funcție existentă nu dispare fără decizie explicită. |
+| GPUI-02 | AMÂNAT | Prototip separat Rust + GPUI, cu model de stare și comenzi distincte de UI, accelerare grafică testată, tastatură, clipboard, IME, diacritice, fonturi, text bogat, scalare DPI și accesibilitate. Teste Windows 11 prioritare, apoi Linux și macOS în funcție de platformele susținute. |
+| GPUI-03 | AMÂNAT | Compatibilitate bidirecțională cu formatul de proiect existent, integritatea documentelor și a markup-ului, note, referințe, snapshot-uri, backup/restaurare și exporturi. Prototipul lucrează numai pe copii sintetice ori explicit autorizate. Migrare incrementală cu rollback și comparații înainte/după; nicio conversie unilaterală obligatorie. |
+| GPUI-04 | AMÂNAT | Interfață coerentă între aplicațiile ecosistemului, cu componente și tokens reutilizabile, mod întunecat și performanță măsurată. Nu se confundă paritatea vizuală cu paritatea funcțională sau securitatea. Build de preview separat înaintea adoptării. |
+| MCP-ENGINE-01 | AMÂNAT | După maturizarea demonstrată a motorului-pilot, transferă mecanismele probate în nucleul general unic Audit Preuma, conform AUDIT-UNIVERSAL-01…06. Inventariază și reconciliază motorul existent înainte de portare; nu crea un al doilea motor paralel. |
+| MCP-ENGINE-02 | AMÂNAT | Expune nucleul prin servere și instrumente MCP cu contracte versionate, astfel încât orice client/agent AI compatibil să poată utiliza aceleași operații și criterii, independent de model sau furnizor. Agenții nu trebuie să reimplementeze motorul, să aibă cheile altui agent ori să primească acces implicit la toate proiectele. |
+| MCP-ENGINE-03 | AMÂNAT | Contract MCP pentru inventar versiune/profil, diagnostic și sonde, coadă contextuală, alegerea surselor și consulturilor, propuneri înainte/după cu ancore și motive, aprobare/scriere controlată, snapshot/readback, revalidarea dependențelor, raport/stadiu. Nucleul determinist trebuie să funcționeze fără AI; judecata semantică și probele cititorului sunt distincte de semnalele verificabile automat. |
+| MCP-ENGINE-04 | AMÂNAT | Verificare adversarială, API de capabilități și erori explicite, least privilege, izolare pe proiect, un singur scriitor autorizat, idempotency pentru operații, audit și rollback. Criteriul final este calitatea editorială observabilă: normalitatea obligatorie, apoi excelența comparată cu repere documentate; nicio închidere automată pe baza unui simplu semnal. |
+
+**Ordine de dezvoltare, pentru viitor:** (1) stabilizare și criterii reale de acceptare ale motorului; (2) inventarul de paritate și alegerea versiunii GPUI/licențelor/dependențelor; (3) prototip IO + UI pe date sintetice; (4) integrare incrementală cu MCP și motorul unic; (5) preview, teste de regresie și restaurare, apoi decizie explicită de adoptare. Antigravity poate primi ulterior acest mandat de implementare pe o ramură separată. Nicio rescriere sau migrare în etapa de documentare curentă.
+
 Ordinea de execuție este QA/siguranță, completări P1, rafinamente P2. Nu este promisă o versiune sau o dată pentru închidere. ADL rămâne fundația; nu se copiază implementări sau resurse ale altor produse.
 
 ---
