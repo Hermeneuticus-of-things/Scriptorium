@@ -4,6 +4,8 @@ import { displayTitle } from '../lib/treeCore.js';
 import { binderNav, rangeIds, typeAhead, visibleRows } from '../lib/tree.js';
 import { DocumentIcon, DraftIcon, FolderIcon, Icon, ResearchIcon, TemplatesIcon, TrashIcon } from './Icons.jsx';
 import ContextMenu from './ContextMenu.jsx';
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
+import { documentDisplayKinds } from '../lib/documentOrigin.js';
 import { t as tr } from '../lib/i18n.js';
 import { binderContext, binderContextTitle, buildBinderContextMenu } from '../lib/binderContextMenu.js';
 import { ICONS } from './Inspector.jsx';
@@ -42,6 +44,7 @@ function matches(node, query, docs) {
 const rowDomId = (id) => `binder-node-${String(id).replace(/[^\w-]/g, '_')}`;
 
 export default function Binder({ project, docs, docTextFor, selectedId, selectedIds, onSelect, onAdd, onAi, onAddInside, onRename, onMove, onTrash, onEmptyTrash, onKeyMove, filterIds = null, filterTitle = '', binderEnter = null, binderDoubleClick = 'rename', onOpenItem, onQuickRef, onCopy, onMoveMany, labelTintIcons, revealId = null, onUndo, renameId = null, onRenameDone, onFocusEditor, onRangeSelect, onPatchItems, onSetTemplateFolder, labelColorIn = null, collections = null, activeCollectionId = null, onAddToCollection, onNewCollection, onRemoveFromCollection, onConvert, onSortChildren, onGroup, onCopyLink, onSnapshot, onDuplicate, onShowInExplorer, onDropKeyword, snapCounts = null, templates = null, onNewFromTemplate, onRestore }) {
+  const origins = useMemo(() => documentDisplayKinds(project.tree), [project.tree]);
   const colorIn = labelColorInOf({ labelColorIn });
   const tintIcons = labelTintIcons ?? (labelColorIn ? colorIn.icons : Boolean(project.labelTintIcons));
   const rowTint = (node) => (colorIn.binder && node.label && labelColor[node.label] ? labelTint(labelColor[node.label]) : '');
@@ -297,6 +300,7 @@ editing === node.id ? (
           aria-label={node.title || tr('ui.app.fara_titlu')}
           className={`binder-row ${selectedId === node.id ? 'selected' : selectedIds.has(node.id) ? 'multi' : ''} ${hint ? `drop-${hint}` : ''} ${node.root ? 'root' : ''} ${hint && copying ? 'drop-copy' : ''} ${node.separator ? 'separator' : ''} ${rowTint(node) ? 'tinted' : ''}`}
           data-node-id={node.id}
+          data-origin={origins.get(node.id) || undefined}
           style={{ paddingLeft: 8 + depth * 14, ...(rowTint(node) ? { '--row-tint': rowTint(node) } : null) }}
           draggable={!node.root}
           onDragStart={(e) => {
@@ -359,6 +363,7 @@ editing === node.id ? (
           {renderIcon(node)}
           {labelColor[node.label] && <span className="label-dot" style={{ background: labelColor[node.label] }} />}
           {renderTitle(node)}
+          <DocumentOriginBadge origin={origins.get(node.id)} />
         </div>
         {node.children && isOpen && <ul role="group">{node.children.map((c) => renderNode(c, depth + 1))}</ul>}
       </li>
@@ -457,6 +462,7 @@ editing === node.id ? (
                   className={`binder-row ${selectedId === id ? 'selected' : selectedIds.has(id) ? 'multi' : ''} ${rowTint(node) ? 'tinted' : ''} ${dropHint && dropHint.id === id && dropHint.pos === 'keyword' ? 'drop-keyword' : ''}`}
                   style={rowTint(node) ? { '--row-tint': rowTint(node) } : undefined}
                   data-node-id={id}
+                  data-origin={origins.get(id) || undefined}
                   onDragOver={(e) => {
                     if (!keywordDrag(e)) return;
                     e.preventDefault();
@@ -477,6 +483,7 @@ editing === node.id ? (
                   {renderIcon(node)}
                   {labelColor[node.label] && <span className="label-dot" style={{ background: labelColor[node.label] }} />}
                   {renderTitle(node)}
+                  <DocumentOriginBadge origin={origins.get(id)} />
                 </div>
               </li>
             );

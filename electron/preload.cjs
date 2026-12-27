@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('api', {
   },
   saveProject: (dir, project) => call('project:save', dir, project),
   readDoc: (dir, id, kind) => call('doc:read', dir, id, kind),
+  editorialStatus: (dir, id) => call('editorial:status', dir, id),
   pickProjectDir: () => call('project:pickDir'),
   copyIntoProject: (dir, target, ids) => call('project:copyInto', dir, target, ids),
   writeDoc: (dir, id, kind, html) => call('doc:write', dir, id, kind, html),

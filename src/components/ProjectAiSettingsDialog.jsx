@@ -1,3 +1,5 @@
+import {SettingsSearch,useSettingTarget} from './SettingsSearch.jsx';
+import {settingsRows} from '../lib/settingsSearch.js';
 import React, { useState } from 'react';
 import { t, uiLocale } from '../lib/i18n.js';
 import { htmlToText } from '../lib/text.js';
@@ -20,7 +22,8 @@ const readScope = (dir) => {
   }
 };
 
-export default function ProjectAiSettingsDialog({ api, dir, project, onSave, onClose, onError }) {
+export default function ProjectAiSettingsDialog({ api, dir, project, onSave, onClose, onError , initialTarget}) {
+ const paneRef=React.useRef(null); const [focusTarget,setFocusTarget]=useState(initialTarget); useSettingTarget(paneRef,focusTarget,'projectAi');
   const [rules, setRules] = useState(project?.editorialProfile?.aiRules || '');
   // Pachetul de carte (universal): stratul de sus al motorului AI — frazele fixate nu se ating,
   // formulele oprite apar de zero ori în textul livrat. Orice carte își aduce propriul pachet.
@@ -105,10 +108,11 @@ export default function ProjectAiSettingsDialog({ api, dir, project, onSave, onC
 
   return (
     <div className="modal-backdrop" onClick={close}>
-      <div className="modal settings-dialog project-ai-dialog" role="dialog" aria-label={t('cmd.aiProjectSettings')} aria-describedby="project-ai-scope" onClick={(e) => e.stopPropagation()} onChangeCapture={() => setDirty(true)}>
+      <div ref={paneRef} className="modal settings-dialog project-ai-dialog" role="dialog" aria-label={t('cmd.aiProjectSettings')} aria-describedby="project-ai-scope" onClick={(e) => e.stopPropagation()} onChangeCapture={e=>{if(!e.target.closest('.setting-search'))setDirty(true);}}>
         <h2>{t('cmd.aiProjectSettings').replace(/.$/, '')}</h2>
         <p id="project-ai-scope" className="surface-scope" role="note">{t('ui.projectAi.scope')}</p>
         <p className="muted small">{t('set.projectAiInfo')}</p>
+<SettingsSearch rows={settingsRows().filter(r=>r.scope==='projectAi')} onPick={r=>setFocusTarget(r.target||null)} />
         {!project ? (
           <p className="muted small">{t('set.aiRulesNoProject')}</p>
         ) : (
@@ -119,7 +123,7 @@ export default function ProjectAiSettingsDialog({ api, dir, project, onSave, onC
                 {t('ui.projectAi.bookTypeLabel')}
                 <select
                   aria-label={t('ui.projectAi.bookTypeLabel')}
-                  value={bookType}
+                  data-setting-id="projectAi.bookType" value={bookType}
                   onChange={(e) => setBookType(e.target.value)}
                   disabled={detecting}
                 >
@@ -150,15 +154,15 @@ export default function ProjectAiSettingsDialog({ api, dir, project, onSave, onC
               <legend>{t('set.aiFunctions')}</legend>
               <label>
                 {t('set.aiRules')}
-                <textarea rows={4} value={rules} onChange={(e) => setRules(e.target.value)} placeholder={t('set.aiRulesPlaceholder')} />
+                <textarea rows={4} data-setting-id="projectAi.rules" value={rules} onChange={(e) => setRules(e.target.value)} placeholder={t('set.aiRulesPlaceholder')} />
               </label>
               <label>
                 {t('set.fixedPhrases')}
-                <textarea rows={3} value={fixedPhrases} onChange={(e) => setFixedPhrases(e.target.value)} placeholder={t('set.fixedPhrasesPlaceholder')} />
+                <textarea rows={3} data-setting-id="projectAi.fixedPhrases" value={fixedPhrases} onChange={(e) => setFixedPhrases(e.target.value)} placeholder={t('set.fixedPhrasesPlaceholder')} />
               </label>
               <label>
                 {t('set.bannedFormulas')}
-                <textarea rows={3} value={bannedFormulas} onChange={(e) => setBannedFormulas(e.target.value)} placeholder={t('set.bannedFormulasPlaceholder')} />
+                <textarea rows={3} data-setting-id="projectAi.bannedFormulas" value={bannedFormulas} onChange={(e) => setBannedFormulas(e.target.value)} placeholder={t('set.bannedFormulasPlaceholder')} />
               </label>
               <p className="muted small">{t('set.bookPackageInfo')}</p>
             </fieldset>

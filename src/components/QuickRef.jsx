@@ -1,3 +1,4 @@
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
 import React, { useEffect, useRef } from 'react';
 import Editor from './Editor.jsx';
 import { t } from '../lib/i18n.js';
@@ -12,7 +13,7 @@ import { quickRefSurfaceId, registerQuickRefSurface } from '../lib/focusPanes.js
 // switches it above the view, like the inspector; a click elsewhere hands the focus back to the
 // view — App-level, same handler as the split pane). `engine` overrides the app's registered
 // engine; without any engine the panel behaves exactly as before.
-export default function QuickRef({ node, html, x, y, readOnly, smartQuotes, onChange, onMove, onClose, onOpen, engine = null }) {
+export default function QuickRef({ node, origin, html, x, y, readOnly, smartQuotes, onChange, onMove, onClose, onOpen, engine = null }) {
   const box = useRef(null);
   const ed = useRef(null); // the panel's editor: the surface's real focus target
   const onCloseRef = useRef(onClose); // read through a ref: the surface must not re-register per render
@@ -50,6 +51,7 @@ export default function QuickRef({ node, html, x, y, readOnly, smartQuotes, onCh
     <div className="quickref" ref={box} style={{ left: x, top: y }} role="dialog" aria-label={`Quick Reference: ${node.title}`}>
       <div className="quickref-head" onMouseDown={startDrag}>
         <strong>{node.title}</strong>
+        <DocumentOriginBadge origin={origin} />
         <span className="spacer" />
         <button className="link" onMouseDown={(e) => e.stopPropagation()} onClick={onOpen} title={t('ui.quickRef.deschide_in_editorul_principal')}>{t('ui.app.deschide')}</button>
         <button className="link" onMouseDown={(e) => e.stopPropagation()} onClick={onClose} aria-label={t('btn.close')}>×</button>

@@ -1,3 +1,5 @@
+import {SettingsSearch,useSettingTarget} from './SettingsSearch.jsx';
+import {settingsRows} from '../lib/settingsSearch.js';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   NONE, FIELD_TYPES, FIELD_ALIGNS, SECTION_DEPTHS, makeDraft, applyProjectSettings, validateDraft, moveItem, noneLabel, noneStatus,
@@ -135,9 +137,10 @@ function Reorder({ i, n, pinFirst, onMove }) {
 }
 
 // Project settings (aplicația de referință: Project > Project Settings).
-export default function ProjectSettingsDialog({ project, folders, onSave, onClose, api, dir, initialTab }) {
+export default function ProjectSettingsDialog({ project, folders, onSave, onClose, api, dir, initialTab, initialTarget }) {
   const [d, setD] = useState(() => makeDraft(project));
   const [tab, setTab] = useState(initialTab || 'sectiuni');
+ const paneRef=React.useRef(null);const [focusTarget,setFocusTarget]=useState(initialTarget);useSettingTarget(paneRef,focusTarget,tab);
   const [errors, setErrors] = useState([]);
   const [x, setX] = useState(() => makeExtras(project));
   const [iconErr, setIconErr] = useState('');
@@ -285,6 +288,7 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
         <p id="project-settings-scope" className="surface-scope" role="note">
           {tr('ui.projectSettingsDialog.scopeProject', { title: project?.title || tr('group.project') })}
         </p>
+        <SettingsSearch rows={settingsRows().filter(r=>r.scope==='project')} onPick={r=>{setTab(r.tab);setFocusTarget(r.target||null);}} />
         <div className="ps-tabs" role="tablist" aria-orientation="vertical" aria-label={tr('ui.projectSettingsDialog.sectiuni_setari')} onKeyDown={tabKeys}>
           {TABS().map(([id, label]) => (
             <button
@@ -302,35 +306,35 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
             </button>
           ))}
         </div>
-        <div className="ps-pane" id="ps-pane" role="tabpanel" aria-labelledby={`ps-tab-${tab}`}>
+        <div ref={paneRef} className="ps-pane" id="ps-pane" role="tabpanel" aria-labelledby={`ps-tab-${tab}`}>
 
         {tab === 'proiect' && (
           <div className="fields">
             <label>
               {tr('ui.advancedSearchDialog.titlu')}
-              <input value={d.title} onChange={(e) => set({ title: e.target.value })} />
+              <input data-setting-id="d.title" value={d.title} onChange={(e) => set({ title: e.target.value })} />
             </label>
             <label>
               {tr('ui.projectSettingsDialog.subtitlu')}
-              <input value={d.subtitle} placeholder={tr('ui.projectSettingsDialog.subtitlu_exemplu')} onChange={(e) => set({ subtitle: e.target.value })} />
+              <input data-setting-id="d.subtitle" value={d.subtitle} placeholder={tr('ui.projectSettingsDialog.subtitlu_exemplu')} onChange={(e) => set({ subtitle: e.target.value })} />
             </label>
             <label>
               {tr('ui.projectSettingsDialog.titlu_prescurtat')}
-              <input value={d.titleAbbreviation} onChange={(e) => set({ titleAbbreviation: e.target.value })} />
+              <input data-setting-id="d.titleAbbreviation" value={d.titleAbbreviation} onChange={(e) => set({ titleAbbreviation: e.target.value })} />
             </label>
             <div className="row">
               <label>
                 {tr('ui.ps.prenume_autor')}
-                <input value={d.authorFirst} onChange={(e) => set({ authorFirst: e.target.value })} />
+                <input data-setting-id="d.authorFirst" value={d.authorFirst} onChange={(e) => set({ authorFirst: e.target.value })} />
               </label>
               <label>
                 {tr('ui.projectSettingsDialog.nume_autor')}
-                <input value={d.authorLast} onChange={(e) => set({ authorLast: e.target.value })} />
+                <input data-setting-id="d.authorLast" value={d.authorLast} onChange={(e) => set({ authorLast: e.target.value })} />
               </label>
             </div>
             <label>
               {tr('ui.projectSettingsDialog.nume_complet_autor')}
-              <input value={d.author} onChange={(e) => set({ author: e.target.value })} />
+              <input data-setting-id="d.author" value={d.author} onChange={(e) => set({ author: e.target.value })} />
             </label>
             <div>
               <button type="button" onClick={fullFromParts}>{tr('ui.projectSettingsDialog.completeaza_din_prenume_si_nume')}</button>
@@ -338,14 +342,14 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
             <h3>{tr('ui.ps.limba_si_editura')}</h3>
             <label>
               {tr('ui.ps.limba_principala')}
-              <input className="ps-language" list="ps-langs" value={d.language} placeholder="ro" onChange={(e) => set({ language: e.target.value })} />
+              <input className="ps-language" list="ps-langs" data-setting-id="d.language" value={d.language} placeholder="ro" onChange={(e) => set({ language: e.target.value })} />
               <datalist id="ps-langs">{LANGS.map((l) => <option key={l} value={l} />)}</datalist>
             </label>
             <p className="muted small">{tr('ui.ps.limba_tip')}</p>
-            <label>{tr('ui.ps.editura')}<input className="ps-publisher" value={d.publisher} onChange={(e) => set({ publisher: e.target.value })} /></label>
-            <label>ISBN<input className="ps-isbn" value={d.isbn} onChange={(e) => set({ isbn: e.target.value })} /></label>
-            <label>{tr('ui.ps.adresa')}<textarea rows={3} value={d.address} onChange={(e) => set({ address: e.target.value })} /></label>
-            <label>{tr('ui.ps.drepturi')}<input value={d.rights} placeholder={`© ${new Date().getFullYear()} ${d.author || ''}`.trim()} onChange={(e) => set({ rights: e.target.value })} /></label>
+            <label>{tr('ui.ps.editura')}<input className="ps-publisher" data-setting-id="d.publisher" value={d.publisher} onChange={(e) => set({ publisher: e.target.value })} /></label>
+            <label>ISBN<input className="ps-isbn" data-setting-id="d.isbn" value={d.isbn} onChange={(e) => set({ isbn: e.target.value })} /></label>
+            <label>{tr('ui.ps.adresa')}<textarea rows={3} data-setting-id="d.address" value={d.address} onChange={(e) => set({ address: e.target.value })} /></label>
+            <label>{tr('ui.ps.drepturi')}<input data-setting-id="d.rights" value={d.rights} placeholder={`© ${new Date().getFullYear()} ${d.author || ''}`.trim()} onChange={(e) => set({ rights: e.target.value })} /></label>
           </div>
         )}
 
@@ -588,7 +592,7 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
           <div className="fields">
             <label>
               {tr('ui.projectSettingsDialog.dosar_cu_sabloane_de_documente')}
-              <select value={d.templateFolder || ''} onChange={(e) => set({ templateFolder: e.target.value || null })}>
+              <select data-setting-id="d.templateFolder" value={d.templateFolder || ''} onChange={(e) => set({ templateFolder: e.target.value || null })}>
                 <option value="">(niciunul)</option>
                 {(folders || []).map((f) => (
                   <option key={f.id} value={f.id}>{f.path || f.title}</option>
@@ -599,14 +603,14 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
             <p className="muted small">{tr('ui.ps.template_folder_dual_hint')}</p>
             <label>
               {tr('ui.projectSettingsDialog.dosar_pentru_importuri')}
-              <select value={x.importFolder || ''} onChange={(e) => updateX((o) => ({ ...o, importFolder: e.target.value || null }))}>
+              <select data-setting-id="x.importFolder" value={x.importFolder || ''} onChange={(e) => updateX((o) => ({ ...o, importFolder: e.target.value || null }))}>
                 <option value="">(Cercetare)</option>
                 {(folders || []).map((f) => <option key={f.id} value={f.id}>{f.path || f.title}</option>)}
               </select>
             </label>
             <label>
               {tr('ui.projectSettingsDialog.dosar_pentru_notele_trimise_din')}
-              <select value={x.inboxFolder || ''} onChange={(e) => updateX((o) => ({ ...o, inboxFolder: e.target.value || null }))}>
+              <select data-setting-id="x.inboxFolder" value={x.inboxFolder || ''} onChange={(e) => updateX((o) => ({ ...o, inboxFolder: e.target.value || null }))}>
                 <option value="">(Cercetare)</option>
                 {(folders || []).map((f) => <option key={f.id} value={f.id}>{f.path || f.title}</option>)}
               </select>
@@ -622,7 +626,7 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
           <div className="fields">
             <label>
               {tr('ui.projectSettingsDialog.lista_de_auto_completare_cate')}
-              <textarea rows={10} value={x.autoComplete} onChange={(e) => updateX((o) => ({ ...o, autoComplete: e.target.value }))} placeholder={tr('ui.projectSettingsDialog.nume_de_personaje_locuri_termeni')} />
+              <textarea rows={10} data-setting-id="x.autoComplete" value={x.autoComplete} onChange={(e) => updateX((o) => ({ ...o, autoComplete: e.target.value }))} placeholder={tr('ui.projectSettingsDialog.nume_de_personaje_locuri_termeni')} />
             </label>
             <p className="muted">{tr('ui.projectSettingsDialog.termenii_sunt_propusi_in_timpul')}</p>
             <p className="muted small">{tr('ui.ps.autocomplete_dual_hint')}</p>
@@ -634,11 +638,11 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
             <div className="row">
               <label>
                 {tr('set.targetDraft')}
-                <input type="number" min="0" step="1000" value={x.targets.draft} onChange={(e) => setTg({ draft: e.target.value })} />
+                <input type="number" min="0" step="1000" data-setting-id="x.targets.draft" value={x.targets.draft} onChange={(e) => setTg({ draft: e.target.value })} />
               </label>
               <label>
                 {tr('set.targetSession')}
-                <input type="number" min="0" step="100" value={x.targets.session} onChange={(e) => setTg({ session: e.target.value })} />
+                <input type="number" min="0" step="100" data-setting-id="x.targets.session" value={x.targets.session} onChange={(e) => setTg({ session: e.target.value })} />
               </label>
             </div>
             <p className="muted small">{tr('ui.ps.tinte_dual_hint')}</p>
@@ -650,14 +654,14 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
             <h3>{tr('set.editorial')}</h3>
             <label>
               {tr('set.edBase')}
-              <select value={x.editorial.base} onChange={(e) => setEd({ base: e.target.value })}>
+              <select data-setting-id="x.editorial.base" value={x.editorial.base} onChange={(e) => setEd({ base: e.target.value })}>
                 <option value="ro">{tr('set.edBase.ro')}</option>
                 <option value="generic">{tr('set.edBase.generic')}</option>
               </select>
             </label>
             <label>
               {tr('set.edLimit')}
-              <input type="number" min="0" step="100" value={x.editorial.limit} onChange={(e) => setEd({ limit: e.target.value })} />
+              <input type="number" min="0" step="100" data-setting-id="x.editorial.limit" value={x.editorial.limit} onChange={(e) => setEd({ limit: e.target.value })} />
             </label>
             <label className="check">
               <input type="checkbox" checked={Boolean(x.editorial.rules.canvasHeader)} onChange={(e) => setEd({ rules: { ...x.editorial.rules, canvasHeader: e.target.checked } })} /> {tr('set.edHeader')}
@@ -671,19 +675,19 @@ export default function ProjectSettingsDialog({ project, folders, onSave, onClos
         {tab === 'backup' && (
           <div className="fields">
             <label className="check">
-              <input type="checkbox" className="ps-backup-exclude" checked={x.backup.exclude} onChange={(e) => setBk({ exclude: e.target.checked })} /> {tr('ui.projectSettingsDialog.exclude_acest_proiect_din_backup')}
+              <input type="checkbox" className="ps-backup-exclude" data-setting-id="x.backup.exclude" checked={x.backup.exclude} onChange={(e) => setBk({ exclude: e.target.checked })} /> {tr('ui.projectSettingsDialog.exclude_acest_proiect_din_backup')}
             </label>
             <label className="check">
-              <input type="checkbox" className="ps-backup-override" checked={x.backup.override} disabled={x.backup.exclude} onChange={(e) => setBk({ override: e.target.checked })} /> {tr('ui.projectSettingsDialog.setari_proprii_de_backup_pentru')}
+              <input type="checkbox" className="ps-backup-override" data-setting-id="x.backup.override" checked={x.backup.override} disabled={x.backup.exclude} onChange={(e) => setBk({ override: e.target.checked })} /> {tr('ui.projectSettingsDialog.setari_proprii_de_backup_pentru')}
             </label>
             {x.backup.override && !x.backup.exclude && (
               <>
                 <label className="check">
-                  <input type="checkbox" className="ps-backup-on-close" checked={x.backup.onClose} onChange={(e) => setBk({ onClose: e.target.checked })} /> {tr('ui.projectSettingsDialog.backup_la_inchidere')}
+                  <input type="checkbox" className="ps-backup-on-close" data-setting-id="x.backup.onClose" checked={x.backup.onClose} onChange={(e) => setBk({ onClose: e.target.checked })} /> {tr('ui.projectSettingsDialog.backup_la_inchidere')}
                 </label>
                 <div className="row">
-                  <label>{tr('ui.projectSettingsDialog.la_fiecare_minute_0_niciodata')}<input type="number" min="0" step="5" value={x.backup.everyMin} onChange={(e) => setBk({ everyMin: e.target.value })} /></label>
-                  <label>{tr('set.backupKeep')}<input type="number" min="1" max="100" value={x.backup.keep} onChange={(e) => setBk({ keep: e.target.value })} /></label>
+                  <label>{tr('ui.projectSettingsDialog.la_fiecare_minute_0_niciodata')}<input type="number" min="0" step="5" data-setting-id="x.backup.everyMin" value={x.backup.everyMin} onChange={(e) => setBk({ everyMin: e.target.value })} /></label>
+                  <label>{tr('set.backupKeep')}<input type="number" min="1" max="100" data-setting-id="x.backup.keep" value={x.backup.keep} onChange={(e) => setBk({ keep: e.target.value })} /></label>
                 </div>
               </>
             )}

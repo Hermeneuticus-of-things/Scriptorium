@@ -29,21 +29,21 @@ export default function LiveSettings({api,dir,english}){
   const button=(action,ro,en)=><button type="button" disabled={busy} onClick={()=>run(action)}>{l(ro,en)}</button>;
   const current=state?.agents?.find(a=>a.agent===client);
   const modes={read:l('Doar citire','Read only'),propose:l('Propuneri','Proposals'),edit:l('Editare autorizată','Authorized editing')};
-  return <section className="live-settings" aria-label="MCP Live">
+  return <section className="live-settings" aria-label="MCP Live" data-setting-id="mcp.connection">
     <strong>{l('Conexiuni MCP','MCP connections')} · {dir.split(/[\\/]/).pop()}</strong>
     <p>{l('Acces numai în sesiunea acestui proiect. Clientul poate citi manuscrisul salvat și poate trimite date furnizorului său.','Access lasts for this open project session. The client can read the saved manuscript and may send data to its provider.')}</p>
     <div className="live-row">
-      <select aria-label="Client MCP" value={agent} onChange={e=>{pick(e.target.value);choose('propose');allow(false);say('');}}>
+      <select data-setting-id="mcp.client" aria-label="Client MCP" value={agent} onChange={e=>{pick(e.target.value);choose('propose');allow(false);say('');}}>
         {Object.entries(clients).map(([v,n])=><option key={v} value={v}>{n}</option>)}
       </select>
       {agent==='other'&&<input aria-label="Agent ID" maxLength={32} placeholder="Agent ID" value={custom} onChange={e=>nameClient(e.target.value.replace(/[^a-z0-9_-]/gi,'').toLowerCase())}/>}
-      <select aria-label={l('Permisiuni','Permissions')} value={mode} onChange={e=>choose(e.target.value)}>
+      <select data-setting-id="mcp.permissions" aria-label={l('Permisiuni','Permissions')} value={mode} onChange={e=>choose(e.target.value)}>
         {Object.entries(modes).map(([v,n])=><option key={v} value={v}>{n}</option>)}
       </select>
     </div>
-    <label><input type="checkbox" checked={share} onChange={e=>allow(e.target.checked)}/> {l('Partajează selecția și contextul cursorului, inclusiv textul nesalvat','Share selection and cursor context, including unsaved text')}</label>
+    <label data-setting-id="mcp.share"><input type="checkbox" checked={share} onChange={e=>allow(e.target.checked)}/> {l('Partajează selecția și contextul cursorului, inclusiv textul nesalvat','Share selection and cursor context, including unsaved text')}</label>
     {mode==='edit'&&<strong>{l('Modificările verificate se salvează fără aprobare individuală.','Verified edits are saved without individual approval.')}</strong>}
-    <div className="live-row">
+    <div className="live-row" data-setting-id="mcp.enable">
       {button('enable',current?'Repornește și aplică accesul':'Activează','Enable / restart')}
       {agent!=='other'&&button('install','Activează și configurează clientul','Enable and configure client')}
       {button('copy','Activează și copiază JSON privat','Enable and copy private JSON')}

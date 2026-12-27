@@ -1,3 +1,5 @@
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
+import { documentDisplayKinds } from '../lib/documentOrigin.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { quickSearchProject, quickSearchRows, quickNav, quickOpenMode, quickRevealPhrase, handoffCriteria } from '../lib/quickSearch.js';
 import { findNode } from '../lib/tree.js';
@@ -16,6 +18,7 @@ export default function QuickSearch({ project, docs, currentTitle = '', onOpen, 
   const [selectedKey, setSelectedKey] = useState(null);
   const inputRef = useRef(null);
 
+  const origins = useMemo(() => documentDisplayKinds(project.tree), [project.tree]);
   const results = useMemo(() => quickSearchProject(project, docs, { query }), [project, docs, query]);
   const rows = useMemo(() => quickSearchRows(results), [results]);
 
@@ -65,7 +68,7 @@ export default function QuickSearch({ project, docs, currentTitle = '', onOpen, 
               onClose();
             }}
           >
-            <span className="qs-title">{r.node.title}</span>
+            <span className="qs-title">{r.node.title} <DocumentOriginBadge origin={origins.get(r.node.id)} /></span>
             {r.section === 'texts' && (
               <span className="qs-snippet muted">
                 {r.before}<mark>{r.match}</mark>{r.after}

@@ -21,3 +21,15 @@ await server.connect(new StdioServerTransport());
 const pulse=()=>send('ping',{}).catch(()=>{});
 pulse();
 setInterval(pulse,2000).unref();
+
+// Passive editor-version heartbeat: never runs an audit, reads prose, flushes or focuses.
+// This is attached to the authorized live transport and dies with it.
+let revisionBusy=false;
+const revisionPulse=async()=>{
+  if(revisionBusy)return;revisionBusy=true;
+  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),5000);
+  try{await send('get_rendered_revision',{},controller.signal);}catch{}
+  finally{clearTimeout(timeout);revisionBusy=false;}
+};
+revisionPulse();
+setInterval(revisionPulse,60000).unref();

@@ -28,6 +28,8 @@ import SignalsDialog from './components/SignalsDialog.jsx';
 import HelpFinderDialog from './components/HelpFinderDialog.jsx';
 import CopyToProjectDialog from './components/CopyToProjectDialog.jsx';
 import QuickRef from './components/QuickRef.jsx';
+import DocumentOriginBadge from './components/DocumentOriginBadge.jsx';
+import { documentDisplayKinds, hasDocumentMarker } from './lib/documentOrigin.js';
 import ShortcutsDialog from './components/ShortcutsDialog.jsx';
 import StylesDialog from './components/StylesDialog.jsx';
 import UpdateDialog, { UpdateBanner } from './components/UpdateDialog.jsx';
@@ -100,6 +102,7 @@ import { hideCursorWhileTyping } from './lib/appearance.js';
 import DialogA11y from './components/DialogA11y.jsx';
 import { setLanguage, cmdLabel, groupLabel, builtinName, t as tr, uiLocale } from './lib/i18n.js';
 import SettingsDialog from './components/SettingsDialog.jsx';
+import {SettingsHub} from './components/SettingsSearch.jsx';
 import FindDialog from './components/FindDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import BackupDialog from './components/BackupDialog.jsx';
@@ -692,8 +695,10 @@ export default function App({ api: apiProp }) {
   const [showScratch, setShowScratch] = useState(false);
   const [showResearch, setShowResearch] = useState(false);
   const [settingsTab, setSettingsTab] = useState('');
+  const [settingTarget,setSettingTarget]=useState(null);
   const [psTab, setPsTab] = useState(''); // Proiect › Setările proiectului… opened on a given tab (from the program Settings)
-  const openSettings = (tab = '') => { setSettingsTab(typeof tab === 'string' ? tab : ''); setDialog('settings'); };
+  const openSettings = (tab = '',target=null) => { setSettingTarget(target);setSettingsTab(typeof tab === 'string' ? tab : ''); setDialog('settings'); };
+  const navigateSetting = r => {if(!r)return;if(r.scope==='app'){openSettings(r.tab,r.target||null);return;}if(r.scope==='project'){setSettingTarget(r.target||null);setPsTab(r.tab);setDialog('projectSettings');return;}if(r.scope==='projectAi'){setSettingTarget(r.target||null);setDialog('projectAi');return;}if(r.command){setDialog(null);commandsRef.current[r.command]?.run();}};
   const [revealId, setRevealId] = useState(null);
   const [showFloatInspector, setShowFloatInspector] = useState(false);
   const [floatNotes, setFloatNotes] = useState(null);
@@ -1458,6 +1463,7 @@ export default function App({ api: apiProp }) {
   };
 
   const selected = project && selectedId ? findNode(project.tree, selectedId) : null;
+  const documentOriginMap = useMemo(() => documentDisplayKinds(project?.tree), [project?.tree]);
   useEffect(() => {
     if (splitId) setSplitNav((h) => pushHistory(h, splitId));
     else setActivePane('main');
@@ -3016,6 +3022,7 @@ export default function App({ api: apiProp }) {
       if (combo === 'Ctrl++' || combo === 'Ctrl+Shift++') combo = commandsRef.current.zoomIn?.key || combo;
       // A dialog is open: only Save still works behind it.
       const inDialog = document.querySelector('.modal-backdrop');
+      if(!inDialog && project && combo==='Ctrl+Shift+P' && !Object.values(commandsRef.current).some(c=>c.key===combo&&!c.disabled)){e.preventDefault();setDialog('commandsHub');return;}
       // Typing in a field outside the editor: plain, Shift- or Alt-only keys belong to the field.
       const field = e.target?.closest?.('input, textarea, select, [contenteditable="true"]');
       const inField = field && !field.closest('.ProseMirror') && !(e.ctrlKey || e.metaKey) && !/^F\d+$/.test(e.key);
@@ -3223,7 +3230,7 @@ export default function App({ api: apiProp }) {
           settings={settings}
           onOpen={(res) => openHomeProject(res).catch(report)}
           onError={report}
-          onSettings={() => setDialog('settings')}
+          onSettings={() => setDialog('settingsHub')}
           onHelp={() => setHelp({ topic: null, tab: 'manual' })}
           onAbout={() => setAboutOpen(true)}
           onTutorial={api.newProject ? () => api.newProject('Tutorial Pneuma Sofer', 'tutorial').then(openResult).catch(report) : undefined}
@@ -3240,11 +3247,14 @@ export default function App({ api: apiProp }) {
             }}
           />
         )}
+        {dialog === 'settingsHub' && <SettingsHub project={null} mode='settings' onPick={navigateSetting} onClose={()=>setDialog(null)}/>}
         {dialog === 'settings' && (
-          <SettingsDialog
+          <SettingsDialog key={settingsTab||'general'}
             onSaved={() => setToast(tr('ui.set.savedToast'))}
             speechReady={speechReady}
             initialTab={settingsTab}
+            initialTarget={settingTarget}
+            onSearchNavigate={navigateSetting}
             aiOnly={settingsTab === 'ai'}
             onShortcuts={project ? () => setDialog('shortcuts') : undefined}
             onCheckUpdates={api.updateCheck ? () => { setDialog(null); setUpdateOpen({ initial: null }); } : undefined}
@@ -4345,6 +4355,8 @@ export default function App({ api: apiProp }) {
           </nav>
         )}
         {toolbars.top.map((id, i) => renderTopItem(id, i))}
+        <button type="button" className="tb-btn" title="Setări aplicație și proiect" onClick={()=>setDialog('settingsHub')}>⚙ Setări</button>
+        <button type="button" className="tb-btn" title="Caută comenzi (Ctrl+Shift+P)" onClick={()=>setDialog('commandsHub')}>⌕ Comenzi</button>
         {/* AI status on the bar: green when AI is on with a working key, red otherwise; the box turns it on/off. */}
         <label hidden={settings.hasApiKey !== true}
           className={`ai-status ${aiEnabled && settings.hasApiKey ? 'on' : 'off'}`}
@@ -4486,6 +4498,7 @@ export default function App({ api: apiProp }) {
                 <PaneNav pane="main" history={nav} titleOf={titleOfNode} onBack={back} onForward={forward} onJump={mainJump} />
                 <DocumentIcon />
                 <strong style={{ flex: 1 }}>{selected.title}</strong>
+                <DocumentOriginBadge origin={documentOriginMap.get(selected.id)} />
                 {selected.locked && <LockIcon title={tr('ui.app.blocat')} />}
                 {team.live.filter((p) => p.doc === selected.id).map((p) => (
                   <span key={p.machine} className="team-chip" style={{ borderColor: p.color }} title={tr('ui.team.lucreaza_acum', { name: p.who })}>
@@ -4514,6 +4527,7 @@ export default function App({ api: apiProp }) {
                 <button className="split-btn" onClick={() => openSplit(splitId ? null : !selected.root ? selected.id : null)} title={tr('ui.common.split_editor')} aria-label={tr('ui.common.split_editor')}><SplitIcon /></button>
               </div>
             )}
+            {view === 'editor' && selected && (composition || editorView.hideHeaderBar) && hasDocumentMarker(documentOriginMap.get(selected.id)) && <div className="document-origin-strip"><DocumentOriginBadge origin={documentOriginMap.get(selected.id)} /></div>}
             {view === 'editor' && !scrivListNodes && selected && selected.type === 'file' && !selected.children && (
               <MediaView
                 api={api}
@@ -4597,6 +4611,7 @@ export default function App({ api: apiProp }) {
                 onOpenLink={openLink}
                 title={scrivList ? scrivList.title : selected?.title}
                 sections={scrivSections}
+                origins={documentOriginMap}
                 docs={docs}
                 settings={settings}
                 readOnlyIds={new Set(scrivSections.filter((n) => inTrash(n.id) || n.locked || team.lockOf(n.id)).map((n) => n.id))}
@@ -4687,6 +4702,7 @@ export default function App({ api: apiProp }) {
               <div className="pane-head">
                 <PaneNav pane="split" history={splitNav} titleOf={titleOfNode} onBack={() => splitStep(-1)} onForward={() => splitStep(1)} onJump={splitJump} />
                 <span className="pane-title" title={splitNode.title}>{splitNode.title}</span>
+                <DocumentOriginBadge origin={documentOriginMap.get(splitNode.id)} />
                 <button data-hint="paneLock" className={`pane-lock ${paneLocks.split ? 'on' : ''}`} onClick={() => toggleLockPane('split')} aria-pressed={Boolean(paneLocks.split)} title={paneLocks.split ? tr('ui.g5.deblocheazaPanou') : tr('ui.g5.fixeazaPeLoc')} aria-label={tr('ui.g5.fixeazaPeLocPanou2')}>{paneLocks.split ? <LockIcon /> : <UnlockIcon />}</button>
                 <button className="link" onClick={() => toggleView('splitHorizontal')}>{editorView.splitHorizontal ? tr('ui.app.split_vertical') : tr('ui.app.split_orizontal')}</button>
                 <button className="link" onClick={swapPanes}>{tr('ui.app.inverseaza')}</button>
@@ -4772,6 +4788,7 @@ export default function App({ api: apiProp }) {
             >
               <div className="pane-head">
                 <span title={copyNode.title}>{tr('ui.app.copyholderTitle', { title: copyNode.title })}</span>
+                <DocumentOriginBadge origin={documentOriginMap.get(copyNode.id)} />
                 <label className="check">
                   <input type="checkbox" checked={Boolean(copyholder.editable)} onChange={(e) => setCopyholder((c) => ({ ...c, editable: e.target.checked }))} /> {tr('ui.app.copyholderEditable')}
                 </label>
@@ -4828,6 +4845,7 @@ export default function App({ api: apiProp }) {
             <div className="side" data-focus-pane="inspector" tabIndex={-1} style={{ width: widths.side }}>
               {showInspector && (
                 <Inspector
+                  isLocallyDirty={id => Boolean(offline || conflict || queuedRef.current || writesInFlight.current || pending.current.has(id+'|docs') || typed.current.has(id) || authorBase.current.has(id))}
                   key={`insp-${selected.id}-${notesRev}`}
                   teamLockOf={team.lockOf}
                   api={api}
@@ -4860,6 +4878,7 @@ export default function App({ api: apiProp }) {
                     setEditorHtml(id, html);
                   }}
                   latestHtml={(id) => docsNow()[id]}
+                  onProjectSynopsisChange={(patch) => saveProject({ ...project, ...patch })}
                   onProjectBookmarksChange={(bookmarks) => saveProject({ ...project, bookmarks })}
                   onProjectNoteChange={(id, html) => queueWrite(id, 'notes', html)}
                   onProjectNoteTabsChange={(projectNotes) => saveProject({ ...project, projectNotes })}
@@ -5197,11 +5216,14 @@ export default function App({ api: apiProp }) {
       {showSpeech && <MiniPlayer api={api} dict={dict} getText={speechText} onClose={() => setShowSpeech(false)} />}
       {dialog === 'export' && <ExportDialog api={api} dir={dir} project={project} selectionIds={[...selectedIds]} onClose={() => setDialog(null)} onError={report} />}
       {dialog === 'compile' && <CompileDialog api={api} dir={dir} project={project} selectionIds={[...selectedIds]} onProjectChange={saveProject} onClose={() => setDialog(null)} onError={report} focusEngine={focusEngine} onOpenNode={(id) => { setDialog(null); void go(id).catch(report); }} />}
+      {(dialog === 'settingsHub'||dialog === 'commandsHub') && <SettingsHub project={project} commands={commands} mode={dialog==='commandsHub'?'commands':'settings'} onPick={navigateSetting} onClose={()=>setDialog(null)}/>}
       {dialog === 'settings' && (
-        <SettingsDialog
+        <SettingsDialog key={settingsTab||'general'}
           onSaved={() => setToast(tr('ui.set.savedToast'))}
           speechReady={speechReady}
             initialTab={settingsTab}
+            initialTarget={settingTarget}
+            onSearchNavigate={navigateSetting}
             aiOnly={settingsTab === 'ai'}
             onShortcuts={project ? () => setDialog('shortcuts') : undefined}
             onCheckUpdates={api.updateCheck ? () => { setDialog(null); setUpdateOpen({ initial: null }); } : undefined}
@@ -5210,7 +5232,7 @@ export default function App({ api: apiProp }) {
           project={project}
           dir={dir}
           onProjectChange={saveProject}
-          onProjectSettings={(tab) => { setSettingsTab(''); setPsTab(tab || ''); setDialog('projectSettings'); api.getSettings().then(setSettings).catch(() => {}); }}
+          onProjectSettings={(tab) => { setSettingsTab(''); setSettingTarget(null); setPsTab(tab || ''); setDialog('projectSettings'); api.getSettings().then(setSettings).catch(() => {}); }}
           onProjectAi={() => { setSettingsTab(''); setDialog('projectAi'); api.getSettings().then(setSettings).catch(() => {}); }}
           onClose={async () => {
             setDialog(null);
@@ -5378,7 +5400,7 @@ export default function App({ api: apiProp }) {
         />
       )}
       {dialog === 'projectAi' && project && (
-        <ProjectAiSettingsDialog
+        <ProjectAiSettingsDialog initialTarget={settingTarget}
           api={api}
           dir={dir}
           project={project}
@@ -5392,7 +5414,7 @@ export default function App({ api: apiProp }) {
           api={api}
           dir={dir}
           project={project}
-          initialTab={psTab || undefined}
+          initialTab={psTab || undefined} initialTarget={settingTarget}
           folders={flatten(project.tree)
             .filter((n) => n.children && n.type !== 'file')
             .map((n) => ({ id: n.id, title: n.title, path: n.title }))}
@@ -5458,6 +5480,7 @@ export default function App({ api: apiProp }) {
           <QuickRef
             key={q.id}
             node={n}
+            origin={documentOriginMap.get(n.id)}
             html={docs[q.id] || ''}
             x={q.x}
             y={q.y}

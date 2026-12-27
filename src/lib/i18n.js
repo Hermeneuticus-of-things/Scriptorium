@@ -2,6 +2,8 @@ import { uiRo, uiEn } from './i18n-ui.js';
 
 // Minimal i18n: t(key, vars), setLanguage/getLanguage, cmdLabel(id, fallback). Romanian is default.
 const ro = {
+  'ui.inspector.projectSynopsis': 'Sinopsis proiect',
+  'ui.origin.research': 'CERCETARE', 'ui.origin.archive': 'ARHIVĂ', 'ui.origin.trash': 'COȘ', 'ui.origin.outside': 'În afara manuscrisului activ', 'ui.origin.orientation': 'INTRODUCERE PARTE', 'ui.origin.orientationHint': 'Secțiune de orientare a părții, cu numerotare romană distinctă de capitolele numerice',
   // menu groups
   'menu.fileNewProject': 'Proiect nou…', 'menu.fileOpenProject': 'Deschide din disc…',
   'menu.fileRecentProjects': 'Proiecte recente', 'menu.fileConvertScriv': 'Importă proiect .scrivx…', 'cmd.convertScrivProject': 'Importă proiect .scrivx…',
@@ -271,6 +273,8 @@ const ro = {
 };
 
 const en = {
+  'ui.inspector.projectSynopsis': 'Project synopsis',
+  'ui.origin.research': 'RESEARCH', 'ui.origin.archive': 'ARCHIVE', 'ui.origin.trash': 'TRASH', 'ui.origin.outside': 'Outside the active manuscript', 'ui.origin.orientation': 'PART INTRODUCTION', 'ui.origin.orientationHint': 'Part orientation section; Roman notation distinct from numbered chapters',
   'menu.fileNewProject': 'New Project…', 'menu.fileOpenProject': 'Open from Disk…',
   'menu.fileRecentProjects': 'Recent Projects', 'menu.fileConvertScriv': 'Import .scrivx project…', 'cmd.convertScrivProject': 'Import .scrivx project…',
   'menu.fileRecentCurrent': 'The project is already open.', 'menu.fileRecentMissing': 'The project folder is missing.',

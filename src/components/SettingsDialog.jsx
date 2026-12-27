@@ -41,10 +41,14 @@ const tabLabel = (k) => {
 const PROJECT_AI_IN_PROGRAM_DIALOG = false;
 
 import LiveSettings from './LiveSettings.jsx';
-export default function SettingsDialog({ api, speechReady = { speechify: false, stt: false }, settings, project, dir, onProjectChange, onSaved, onError, onShortcuts, onCheckUpdates, onProjectSettings, onProjectAi, onClose, initialTab, aiOnly = false }) {
+import {SettingsSearch,useSettingTarget} from './SettingsSearch.jsx';
+import {settingsRows} from '../lib/settingsSearch.js';
+export default function SettingsDialog({ api, speechReady = { speechify: false, stt: false }, settings, project, dir, onProjectChange, onSaved, onError, onShortcuts, onCheckUpdates, onProjectSettings, onProjectAi, onClose, initialTab, initialTarget, onSearchNavigate, aiOnly = false }) {
   const init = { ...DEFAULT_SETTINGS, ...settings };
+  const [focusTarget,setFocusTarget]=useState(initialTarget); const paneRef=useRef(null);
   const [dirty, setDirty] = useState(false); // Esc / click outside asks before throwing edits away
   const [tab, setTab] = useState(() => (aiOnly ? 'ai' : TABS.includes(initialTab) && initialTab !== 'ai' ? initialTab : 'general'));
+  useSettingTarget(paneRef,focusTarget,tab);
   const [aiScope, setAiScope] = useState(() => readScope(dir));
   const [s, setS] = useState({
     ...Object.fromEntries(Object.keys(LOOK_DEFAULTS).map((k) => [k, init[k] ?? LOOK_DEFAULTS[k]])),
@@ -364,7 +368,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
   };
 
   const check = (k, label) => (
-    <label className="check">
+    <label className="check" data-setting-id={k}>
       <input type="checkbox" checked={Boolean(s[k])} onChange={set(k)} /> {label}
     </label>
   );
@@ -377,13 +381,13 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
         {onCheckUpdates && <button type="button" onClick={onCheckUpdates}>{t('set.checkNow')}</button>}
         <label>
           {t('set.autosave')}
-          <input type="number" min="1" max="120" value={s.autosaveSec} onChange={set('autosaveSec')} />
+          <input type="number" min="1" max="120" value={s.autosaveSec} data-setting-id="autosaveSec" onChange={set('autosaveSec')} />
         </label>
         {/* checkUpdates (inventory #3): dead setting, read nowhere; its checkbox is hidden (2026-10-27). The key stays
             in settings.json; the live switch is autoUpdateCheck above. */}
         <label>
           {t('set.authorName')}
-          <input value={s.authorName} onChange={set('authorName')} maxLength={120} placeholder={project?.author || ''} />
+          <input value={s.authorName} data-setting-id="authorName" onChange={set('authorName')} maxLength={120} placeholder={project?.author || ''} />
         </label>
         {api.scratchOpenWindow && check('scratchShortcut', t('set.scratchShortcut'))}
         {api.scratchOpenWindow && check('scratchOnTop', t('ui.p11.sp_on_top'))}
@@ -412,13 +416,13 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
       <>
         <label>
           {t('set.binderEnter')}
-          <select value={s.binderEnter} onChange={set('binderEnter')}>
+          <select value={s.binderEnter} data-setting-id="binderEnter" onChange={set('binderEnter')}>
             {['edit', 'newDoc'].map((x) => <option key={x} value={x}>{t(`set.binderEnter.${x}`)}</option>)}
           </select>
         </label>
         <label>
           {t('set.binderDbl')}
-          <select value={s.binderDoubleClick} onChange={set('binderDoubleClick')}>
+          <select value={s.binderDoubleClick} data-setting-id="binderDoubleClick" onChange={set('binderDoubleClick')}>
             {['rename', 'openQuickRef'].map((x) => <option key={x} value={x}>{t(`set.binderDbl.${x}`)}</option>)}
           </select>
         </label>
@@ -430,12 +434,12 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
         {check('smartQuotes', t('set.smartQuotes'))}
         <label className="row">
           {t('set.mergeSeparator')}
-          <select value={s.mergeSeparator || 'asterisks'} onChange={set('mergeSeparator')}>
+          <select value={s.mergeSeparator || 'asterisks'} data-setting-id="mergeSeparator" onChange={set('mergeSeparator')}>
             <option value="asterisks">{t('set.mergeSeparatorAsterisks')}</option>
             <option value="blank">{t('set.mergeSeparatorBlank')}</option>
             <option value="custom">{t('set.mergeSeparatorCustom')}</option>
           </select>
-          {(s.mergeSeparator || 'asterisks') === 'custom' && <input type="text" maxLength="40" value={s.mergeSeparatorCustom || ''} placeholder="* * *" onChange={set('mergeSeparatorCustom')} />}
+          {(s.mergeSeparator || 'asterisks') === 'custom' && <input type="text" maxLength="40" value={s.mergeSeparatorCustom || ''} placeholder="* * *" data-setting-id="mergeSeparatorCustom" onChange={set('mergeSeparatorCustom')} />}
         </label>
         {check('smartDashes', t('set.smartDashes'))}
         {check('smartEllipsis', t('set.smartEllipsis'))}
@@ -443,11 +447,11 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
         {check('autoCapitalize', t('set.autoCapitalize'))}
         <label>
           {t('set.spellLangs')}
-          <input value={s.spellLanguages} onChange={set('spellLanguages')} placeholder="ro, en-US" />
+          <input value={s.spellLanguages} data-setting-id="spellLanguages" onChange={set('spellLanguages')} placeholder="ro, en-US" />
         </label>
         <label>
           {t('set.grammarLanguage')}
-          <input list="set-grammar-langs" value={s.grammarLanguage} onChange={set('grammarLanguage')} placeholder="auto" />
+          <input list="set-grammar-langs" value={s.grammarLanguage} data-setting-id="grammarLanguage" onChange={set('grammarLanguage')} placeholder="auto" />
           <datalist id="set-grammar-langs">{['auto', 'ro-RO', 'en-US', 'en-GB', 'fr', 'de-DE', 'es', 'it', 'pt-PT', 'hu-HU'].map((l) => <option key={l} value={l} />)}</datalist>
         </label>
         {api.listDictionaryWords && <PersonalDictionary api={api} onError={onError} />}
@@ -471,16 +475,16 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
         <div className="row">
           <label>
             {t('set.paraIndent')}
-            <input type="number" min="0" max="5" step="0.1" value={s.paragraphIndentCm} onChange={set('paragraphIndentCm')} />
+            <input type="number" min="0" max="5" step="0.1" value={s.paragraphIndentCm} data-setting-id="paragraphIndentCm" onChange={set('paragraphIndentCm')} />
           </label>
           <label>
             {t('set.paraSpacing')}
-            <input type="number" min="0" max="3" step="0.1" value={s.paragraphSpacing} onChange={set('paragraphSpacing')} />
+            <input type="number" min="0" max="3" step="0.1" value={s.paragraphSpacing} data-setting-id="paragraphSpacing" onChange={set('paragraphSpacing')} />
           </label>
         </div>
         <label>
           {t('set.defaultView')}
-          <select value={s.defaultView} onChange={set('defaultView')}>
+          <select value={s.defaultView} data-setting-id="defaultView" onChange={set('defaultView')}>
             <option value="editor">{t('cmd.viewEditor')}</option>
             <option value="corkboard">{t('cmd.viewCorkboard')}</option>
             <option value="outline">{t('cmd.viewOutline')}</option>
@@ -502,11 +506,11 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
         <div className="row">
           <label>
             {t('set.backupEvery')}
-            <input type="number" min="0" step="5" value={s.backupEveryMin} onChange={set('backupEveryMin')} />
+            <input type="number" min="0" step="5" value={s.backupEveryMin} data-setting-id="backupEveryMin" onChange={set('backupEveryMin')} />
           </label>
           <label>
             {t('set.backupKeep')}
-            <input type="number" min="1" max="100" value={s.backupKeep} onChange={set('backupKeep')} />
+            <input type="number" min="1" max="100" value={s.backupKeep} data-setting-id="backupKeep" onChange={set('backupKeep')} />
           </label>
         </div>
         <label>
@@ -540,7 +544,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
           <legend>Furnizor AI</legend>
           <label>
             Furnizor
-            <select value={ai.provider} onChange={(e) => setAiProvider(e.target.value)}>
+            <select data-setting-id="ai.provider" value={ai.provider} onChange={(e) => setAiProvider(e.target.value)}>
               {Object.entries(AI_PRESETS).map(([id, p]) => (
                 <option key={id} value={id}>{p.label}{hasKeys[id] ? ` (${t('ui.settingsDialog.cheie_salvata')})` : ''}</option>
               ))}
@@ -548,7 +552,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
           </label>
           <label>
             Model
-            <input value={ai.model} placeholder={aiPreset.defaultModel || aiPreset.modelHint} onChange={(e) => setAi((p) => ({ ...p, model: e.target.value }))} />
+            <input data-setting-id="ai.model" value={ai.model} placeholder={aiPreset.defaultModel || aiPreset.modelHint} onChange={(e) => setAi((p) => ({ ...p, model: e.target.value }))} />
           </label>
           <p className="muted small">
             {aiPreset.defaultModel ? t('ui.settingsDialog.gol_x', { defaultModel: aiPreset.defaultModel }) : t('ui.settingsDialog.scrie_id_ul_exact_al')}
@@ -557,7 +561,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
             <label>
               {t('ui.settingsDialog.url_de_baza')}
               <input
-                value={EDITABLE_URL.has(ai.provider) ? ai.baseUrl : aiPreset.baseUrl}
+                data-setting-id="ai.baseUrl" value={EDITABLE_URL.has(ai.provider) ? ai.baseUrl : aiPreset.baseUrl}
                 placeholder={aiPreset.baseUrl || 'https://server/v1'}
                 readOnly={!EDITABLE_URL.has(ai.provider)}
                 onChange={(e) => setAi((p) => ({ ...p, baseUrl: e.target.value }))}
@@ -570,7 +574,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
               type="password"
               autoComplete="off"
               placeholder={aiPreset.keyHint || ''}
-              value={aiKeys[ai.provider] || ''}
+              data-setting-id="ai.key" value={aiKeys[ai.provider] || ''}
               onChange={(e) => setAiKeys((k) => ({ ...k, [ai.provider]: e.target.value }))}
             />
           </label>
@@ -620,7 +624,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
         </details>
         <label>
           {t('set.aiTimeoutSec')}
-          <input type="number" min="10" max="3600" step="10" value={s.aiTimeoutSec} onChange={set('aiTimeoutSec')} />
+          <input type="number" min="10" max="3600" step="10" value={s.aiTimeoutSec} data-setting-id="aiTimeoutSec" onChange={set('aiTimeoutSec')} />
         </label>
         {/* Servicii și conturi (non-AI) moved to the program Settings, tab "Servicii și conturi" (2026-10-27). */}
         <p className="muted small">{t('set.accountsMoved')}</p>
@@ -729,11 +733,11 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
           <div className="row">
             <label>
               {t('ui.team.numele_tau')}
-              <input value={s.teamName} onChange={set('teamName')} maxLength={60} placeholder={t('ui.team.nume_exemplu')} />
+              <input value={s.teamName} data-setting-id="teamName" onChange={set('teamName')} maxLength={60} placeholder={t('ui.team.nume_exemplu')} />
             </label>
             <label>
               {t('ui.team.culoarea')}
-              <input type="color" value={s.teamColor || (s.teamName.trim() ? colorFor(s.teamName.trim()) : '#2e7dd7')} onChange={set('teamColor')} />
+              <input type="color" value={s.teamColor || (s.teamName.trim() ? colorFor(s.teamName.trim()) : '#2e7dd7')} data-setting-id="teamColor" onChange={set('teamColor')} />
             </label>
           </div>
           <label>
@@ -820,7 +824,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
             <>
               <label>
                 {t('ui.dted.cale')}
-                <input value={s.dtedPath} onChange={set('dtedPath')} placeholder={t('ui.dted.cale_automata')} />
+                <input value={s.dtedPath} data-setting-id="dtedPath" onChange={set('dtedPath')} placeholder={t('ui.dted.cale_automata')} />
               </label>
               <div className="row">
                 <button onClick={checkDted}>{t('ui.dted.verifica')}</button>
@@ -857,18 +861,18 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
           )}
           <label>
             {t('set.dtedLanguage')}
-            <input list="set-dted-langs" value={s.dtedLanguage} onChange={set('dtedLanguage')} placeholder="ro" />
+            <input list="set-dted-langs" value={s.dtedLanguage} data-setting-id="dtedLanguage" onChange={set('dtedLanguage')} placeholder="ro" />
             <datalist id="set-dted-langs">{['ro', 'en', 'fr', 'de', 'es', 'it', 'hu'].map((l) => <option key={l} value={l} />)}</datalist>
           </label>
           <label>
             {t('ui.dted.termeni')}
-            <input value={s.dtedTerms} onChange={set('dtedTerms')} placeholder="Ilinca, Apuseni, Matei" />
+            <input value={s.dtedTerms} data-setting-id="dtedTerms" onChange={set('dtedTerms')} placeholder="Ilinca, Apuseni, Matei" />
           </label>
-          <label className="check"><input type="checkbox" checked={s.dtedTimestamps} onChange={set('dtedTimestamps')} /> {t('ui.dted.marcaje_timp')}</label>
+          <label className="check"><input type="checkbox" checked={s.dtedTimestamps} data-setting-id="dtedTimestamps" onChange={set('dtedTimestamps')} /> {t('ui.dted.marcaje_timp')}</label>
           {api.dtedCheckUpdate && (
             <div className="row">
               <button onClick={checkDtedUpdate}>{t('ui.dted.update_btn')}</button>
-              <label className="check"><input type="checkbox" checked={s.dtedAutoUpdate !== false} onChange={set('dtedAutoUpdate')} /> {t('ui.dted.update_auto')}</label>
+              <label className="check"><input type="checkbox" checked={s.dtedAutoUpdate !== false} data-setting-id="dtedAutoUpdate" onChange={set('dtedAutoUpdate')} /> {t('ui.dted.update_auto')}</label>
             </div>
           )}
           {dtedUpd && (
@@ -910,7 +914,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
       <>
         <label>
           {t('set.language')}
-          <select value={s.language} onChange={set('language')}>
+          <select value={s.language} data-setting-id="language" onChange={set('language')}>
             {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
         </label>
@@ -922,11 +926,12 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
 
   return (
     <div className="modal-backdrop" onClick={() => (!dirty || window.confirm(t('ui.settingsDialog.renunti'))) && cancel()}>
-      <div className="modal settings-dialog" role="dialog" aria-label={aiOnly ? t('cmd.aiSettings') : t('set.title')} aria-describedby="settings-scope" onClick={(e) => e.stopPropagation()} onChangeCapture={() => setDirty(true)}>
+      <div className="modal settings-dialog" role="dialog" aria-label={aiOnly ? t('cmd.aiSettings') : t('set.title')} aria-describedby="settings-scope" onClick={(e) => e.stopPropagation()} onChangeCapture={e=>{if(!e.target.closest('.setting-search'))setDirty(true);}}>
         <h2>{aiOnly ? t('cmd.aiSettings').replace(/…$/, '') : t('set.title')}</h2>
         <p id="settings-scope" className="surface-scope" role="note">
           {aiOnly ? t('ui.settingsDialog.scopeAiProgram') : t('ui.settingsDialog.scopeProgram')}
         </p>
+        <SettingsSearch rows={settingsRows({project:Boolean(project)}).filter(r=>r.scope==='app' && (aiOnly?r.tab==='ai':true) && (r.tab==='ai'||visibleTabs.includes(r.tab)))} onPick={r=>{if(r.tab==='ai'&&!aiOnly){if(!dirty||window.confirm(t('ui.settingsDialog.renunti')))onSearchNavigate?.(r);return;}setTab(r.tab);setFocusTarget(r.target||null);}} />
         <div className="tabs" role="tablist" hidden={aiOnly}>
           {visibleTabs.map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'primary' : ''} data-hint={k === 'accounts' ? 'services-tab' : undefined} onClick={() => setTab(k)}>
@@ -934,7 +939,7 @@ export default function SettingsDialog({ api, speechReady = { speechify: false, 
             </button>
           ))}
         </div>
-        <div role="tabpanel" style={{ minHeight: 0, marginTop: 8 }}>{panes[tab]}</div>
+        <div ref={paneRef} role="tabpanel" style={{ minHeight: 0, marginTop: 8 }}>{panes[tab]}</div>
         <div className="actions">
           <small className="settings-save-hint">{t('ui.settingsDialog.saveHint')}</small>
           {dirty && <span className="muted settings-dirty" role="status">{t('ui.settingsDialog.unsaved')}</span>}

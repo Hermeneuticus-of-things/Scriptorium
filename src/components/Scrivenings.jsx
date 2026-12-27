@@ -1,3 +1,5 @@
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
+import { hasDocumentMarker } from '../lib/documentOrigin.js';
 import React, { useEffect, useRef, useState } from 'react';
 import Editor from './Editor.jsx';
 import { t } from '../lib/i18n.js';
@@ -6,7 +8,7 @@ import { t } from '../lib/i18n.js';
 // `title` names the set (a folder, a multiple selection, a collection, search results).
 // showTitles / showSeparators toggle the section titles and the dashed dividers.
 // Each section is a full editor: same autocorrections, styles, default formatting, invisibles and links as the main editor.
-export default function Scrivenings({ title, folder, sections, docs, loadSections, settings, readOnlyIds, onChange, onFocusSection, registerRef, onOpen, showTitles = true, showSeparators = true, onClose, corrections, styles, defaultFormatting, linkTargets, onOpenLink }) {
+export default function Scrivenings({ title, folder, sections, origins, docs, loadSections, settings, readOnlyIds, onChange, onFocusSection, registerRef, onOpen, showTitles = true, showSeparators = true, onClose, corrections, styles, defaultFormatting, linkTargets, onOpenLink }) {
   const [failed, setFailed] = useState(new Set());
   const [retry, setRetry] = useState(0);
   const sectionKey = JSON.stringify(sections.map(n=>n.id));
@@ -42,6 +44,7 @@ export default function Scrivenings({ title, folder, sections, docs, loadSection
       </div>
       {sections.map((n) => (
         <div key={n.id} className="scriv-section">
+          {hasDocumentMarker(origins?.get(n.id)) && <div className="document-origin-strip"><DocumentOriginBadge origin={origins.get(n.id)} /></div>}
           {docs[n.id] === undefined ? (
             <div className="hint" role="status">
               <strong>{n.title}</strong> · {failed.has(n.id) ? <>

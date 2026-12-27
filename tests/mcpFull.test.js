@@ -93,6 +93,7 @@ const NEW_READ_TOOLS = (ctx) => ({
 // Every renderer API (electron/preload.cjs) is either reachable over MCP (tool name) or GUI-only
 // (reason). A new preload function makes this test fail until it is listed here.
 const PRELOAD_COVERAGE = {
+  editorialStatus: 'gui: passive saved-state banner and visible renderer acknowledgement',
   adaptiveAudit: 'audit_run',
   compileTitleProof: 'inspect_compile',
   saveImage: 'gui: save a project image through the native destination picker. MCP already reads project media',
@@ -910,3 +911,37 @@ describe('MCP integral --read-only', () => {
     expect(snapshotTree(roTmp)).toEqual(before);
   }, 30000);
 });
+
+it('keeps both Inspector scopes through authorized archival and rejects read-only moves', async () => {
+  const fixture = makeProject(tmp, 'Archive fixture');
+  const book = store.loadProject(fixture.dir);
+  const research = book.tree.find(n => n.root === 'research');
+  const archive = store.newNode('folder', 'Archive');
+  research.children = [archive];
+  const doc = book.tree[0].children[0];
+  const fields = ['Reader question', 'Closure proof', 'Revision', 'Sealed version', 'Editorial state'];
+  book.customFields = fields.map(title => ({ title, type: 'text' }));
+  const meta = {
+    synopsis: 'Document summary', synopsisImage: 'document.png', target: 123,
+    keywords: ['fixture'], bookmarks: [{ type: 'internal', id: fixture.b }],
+    custom: Object.fromEntries(fields.map((title, i) => [title, String(i)])),
+  };
+  const shared = {
+    synopsis: 'Project summary', synopsisImage: 'project.png',
+    bookmarks: [{ type: 'internal', id: fixture.c }],
+  };
+  Object.assign(doc, meta);
+  Object.assign(book, shared);
+  store.saveProject(fixture.dir, book);
+  const move = { id: doc.id, target_id: archive.id, position: 'inside' };
+  const reader = await connect(fixture.dir, ['--read-only']);
+  await expect(reader.call('move_item', move)).rejects.toThrow();
+  expect(store.loadProject(fixture.dir).tree[0].children[0].id).toBe(doc.id);
+  const writer = await connect(fixture.dir);
+  await writer.call('write_document', { id: doc.id, content: 'Archive sample' });
+  await writer.call('move_item', move);
+  expect(JSON.stringify(await reader.call('read_document', { id: doc.id }))).toContain('Archive sample');
+  const saved = store.loadProject(fixture.dir);
+  expect(saved).toMatchObject(shared);
+  expect(saved.tree.find(n => n.root === 'research').children[0].children[0]).toMatchObject(meta);
+}, 30000);

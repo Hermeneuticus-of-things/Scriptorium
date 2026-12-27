@@ -947,6 +947,23 @@ handle('doc:read', async (_e, dir, id, kind) => {
   noteSelfWrite(path.join(dir, kind, `${id}.html`), html);
   return html;
 });
+// Passive Inspector: no document content, no flush, no new Live session.
+handle('editorial:status', async (e, dir, id) => {
+  assertOpened(dir); assertOwner(e.sender, dir);
+  const status = require('../lib/editorialStatus.cjs').readEditorialStatus(dir, id);
+  if (!status.eligible || !status.savedSha) return status;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const visible = !!win && win.isVisible() && !win.isMinimized();
+  let ack = null;
+  if (visible) {
+    const session = liveSessions.get(e.sender.id);
+    if (session) {
+      try { ack = (await session).getAck?.(id,status.savedSha) || null; } catch { /* pending */ }
+    }
+  }
+  return { ...status, rendererAck: ack };
+});
+
 handle('doc:write', (e, dir, id, kind, html) => {
   assertOpened(dir);
   assertOwner(e.sender, dir);

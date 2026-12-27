@@ -19,6 +19,7 @@ async function createSession({dir,wc,profile,appRoot,valid,onWrite}) {
   const agents=new Map(),plans=new Map(),pending=new Map(),events=[];
   const exact={}, presence=new Map();
   let stopped=false,paused=false;
+  const ackCache=require('../lib/renderAck.cjs').createAckCache();
   const {readPeers,seenTimes}=await import('../src/lib/team.js');
   const {registerExactPassageTools}=await import('../mcp/exactPassage.mjs');
   registerExactPassageTools({z,store,tool:(name,description,shape,fn)=>exact[name]=input=>fn(dir,z.object(shape).parse({...input,project:dir})),
@@ -195,14 +196,20 @@ async function createSession({dir,wc,profile,appRoot,valid,onWrite}) {
         }
         if(['get_selection','get_cursor_context'].includes(name)&&!a.share)deny('Selection sharing disabled');
         const result=await ask(name,input,signal);
+        if(name==='get_rendered_revision'){
+          const target=input.id||result.id;
+          const diskSha=!target||result.state==='NON_MANUSCRIPT_VIEW'||result.state==='NO_DOCUMENT'?null:exact.passage_document_revision({id:target}).sha256;
+          const win=require('electron').BrowserWindow.fromWebContents(wc); return require('../lib/renderAck.cjs').rendererAck(input,result,diskSha,!!win&&win.isVisible()&&!win.isMinimized());
+        }
         if(name==='get_active_document'&&result.id)Object.assign(result,exact.passage_document_revision({id:result.id}));
         return {...result,mode:a.mode,paused};
       };
       const data=await run();
-      authorize(a);status='ok';return data;
-    }finally{record(a.id,name,status,Date.now()-start);}
+      authorize(a);status=name==='get_rendered_revision'?(data.state||'RENDERER_PENDING'):'ok';if(name==='get_rendered_revision')ackCache.put(data);return data;
+    }finally{record(a.id,name,status,Date.now()-start);if(name==='get_rendered_revision')notify();}
   }
   function disconnect(id){
+    ackCache.clear();
     const a=agents.get(id);if(!a)return;
     agents.delete(id);a.close();
     for(const p of plans.values())if(p.owner===a&&active(p)&&!p.result)p.state='cancelled';
@@ -251,7 +258,7 @@ async function createSession({dir,wc,profile,appRoot,valid,onWrite}) {
     }else deny('Invalid action');
     notify();return state();
   }
-  return {control,commit,reply:({ticket,error,data})=>pending.get(ticket)?.(error,data),
+  return {control,commit,getAck(id,savedSha){if(stopped||!valid())return null;const win=require('electron').BrowserWindow.fromWebContents(wc);return ackCache.get(id,savedSha,!!win&&win.isVisible()&&!win.isMinimized());},reply:({ticket,error,data})=>pending.get(ticket)?.(error,data),
     stop(){stopped=true;for(const id of agents.keys())disconnect(id);for(const done of pending.values())done('Project closed');plans.clear();}};
 }
 module.exports={createSession};

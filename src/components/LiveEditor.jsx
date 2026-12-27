@@ -32,6 +32,21 @@ export default function LiveEditor({api,dir,project,selectedId,view,editorRefs,d
     const doc=docs.find(d=>d.id===selectedId);
     const editor=editorRefs.current.get(selectedId)?.editor;
     const ready=!!doc&&!!editor&&!editor.isDestroyed&&editor.view.dom.isConnected;
+    // New passive acknowledgement intentionally precedes any flush of local author edits.
+    if(name==='get_rendered_revision'){
+      const id=doc?.id||null;
+      if(!doc)return {id:null,selectedId,view,state:selectedId?'NON_MANUSCRIPT_VIEW':'NO_DOCUMENT'};
+      if(args.id && id!==args.id)return {id,view,state:'SAVED_NOT_OPEN'};
+      const handle=editorRefs.current.get(id);
+      if(!ready||!handle?.getRenderRevision)return {id,view,state:'RENDERER_NOT_READY'};
+      if(dirty(id)||busy.current.has(id)||editor.view.composing)return {id,view,state:'UNSAVED_OR_CONFLICT'};
+      const raw=saved(id);
+      if(typeof raw!=='string')return {id,view,state:'RENDERER_BASE_UNAVAILABLE'};
+      const result=await handle.getRenderRevision(raw);
+      if(!result||dirty(id)||busy.current.has(id)||editor.view.composing||result.composing||!result.stable||
+        saved(id)!==raw)return {id,view,state:'UNSAVED_OR_CONFLICT'};
+      return {id,view,...result,state:result.equal&&result.visible?'VISIBLE_CURRENT_RENDERER':'RENDERER_PENDING'};
+    }
     if(['get_unsaved_status','get_active_document','get_editor_state','get_selection','get_cursor_context'].includes(name)){
       for(const handle of editorRefs.current.values())handle.flush?.();
     }

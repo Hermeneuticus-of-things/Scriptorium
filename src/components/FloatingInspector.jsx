@@ -1,3 +1,5 @@
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
+import { documentDisplayKinds } from '../lib/documentOrigin.js';
 import React, { useRef, useState } from 'react';
 import { sanitizeHtml } from '../lib/sanitize.js';
 import { Notes } from './Inspector.jsx';
@@ -37,6 +39,7 @@ export default function FloatingInspector({ node, project, notesHtml = '', onPat
     <div className="floating-inspector" role="dialog" aria-label="Inspector" style={{ left: pos.x, top: pos.y }}>
       <div className="fi-head" onMouseDown={down}>
         <strong>{node.title}</strong>
+        <DocumentOriginBadge origin={documentDisplayKinds(project?.tree).get(node.id)} />
         <span className="spacer" />
         <button onMouseDown={(e) => e.stopPropagation()} onClick={onClose} aria-label={t('btn.close')}>×</button>
       </div>

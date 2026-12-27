@@ -1,3 +1,6 @@
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
+import EditorialStatusBanner from './EditorialStatusBanner.jsx';
+import { documentDisplayKinds } from '../lib/documentOrigin.js';
 import PanelHost from './PanelHost.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tabKeys } from '../lib/tabKeys.js';
@@ -127,12 +130,12 @@ function Section({ id, title, open: openByDefault = false, children }) {
 }
 
 export default function Inspector({ onPatchMulti = null, 
-  api, dir, project, node: selectedNode, html: selectedHtml, words: selectedWords, allKeywords, linkTargets = [], onOpen, onPatch: onPatchSelected,
+  api, dir, project, node: selectedNode, html: selectedHtml, words: selectedWords, isLocallyDirty, allKeywords, linkTargets = [], onOpen, onPatch: onPatchSelected,
   onNotesChange: onNotesSelected, onProjectNotesChange, onRestore, onError, flush,
   // Optional (batch C): lock, comments, per-id callbacks.
   docs = null, counts = null, onPatchNode, onNotesChangeFor, onLockChange, teamLockOf = () => null, onSnapshotsChanged, authorName = '', onJumpToComment, onHtmlChange,
   // G3: + Comment / + Note from the Inspector, footnote jumps, project bookmarks.
-  onAddAnnotation, onJumpToFootnote, onProjectBookmarksChange, latestHtml,
+  onAddAnnotation, onJumpToFootnote, onProjectBookmarksChange, onProjectSynopsisChange, latestHtml,
   // P10: project notes as tabs (each tab its own file), project note tab list.
   onProjectNoteChange, onProjectNoteTabsChange,
 }) {
@@ -175,6 +178,7 @@ export default function Inspector({ onPatchMulti = null,
   return (
     <aside className={`inspector ${lockedId ? 'inspector-locked' : ''}`}>
       <div className="inspector-lockbar">
+        <DocumentOriginBadge origin={documentDisplayKinds(project.tree).get(node.id)} />
         <button
           className={`lock-toggle ${lockedId ? 'on' : ''}`}
           onClick={() => setLockedId(lockedId ? null : selectedNode.id)}
@@ -187,6 +191,7 @@ export default function Inspector({ onPatchMulti = null,
         {lockedId && <span className="muted small">{tr('ui.inspector.blocat_pe')} <strong>{node.title}</strong></span>}
         {pinnedOther && onOpen && <button className="link" onClick={() => onOpen(node.id)}>{tr('ui.app.deschide')}</button>}
       </div>
+      <EditorialStatusBanner api={api} dir={dir} project={project} node={node} isLocallyDirty={isLocallyDirty} />
       <div className="tabs" role="tablist" aria-label={tr('ui.inspector.taburi')} onKeyDown={tabKeys(['notes', 'bookmarks', 'meta', 'snapshots', 'annot'], tab, setTab)}>
         {[
           ['notes', tr('ui.advancedSearchDialog.note'), NotesIcon],
@@ -310,6 +315,18 @@ export default function Inspector({ onPatchMulti = null,
             )}
             {!isRoot && <SynopsisImagePicker api={api} dir={dir} node={node} onPatch={onPatch} onError={onError} />}
           </Section>
+          {onProjectSynopsisChange && (
+            <Section id="projectSynopsis" title={tr('ui.inspector.projectSynopsis')}>
+              <textarea
+                key={project.synopsis || ''}
+                rows={5}
+                aria-label={tr('ui.inspector.projectSynopsis')}
+                defaultValue={project.synopsis || ''}
+                onBlur={(e) => e.target.value !== (project.synopsis || '') && onProjectSynopsisChange({ synopsis: e.target.value })}
+              />
+              <SynopsisImagePicker api={api} dir={dir} node={project} onPatch={({ synopsisImage }) => onProjectSynopsisChange({ synopsisImage })} onError={onError} projectOnly />
+            </Section>
+          )}
           <div className="seg" role="group" aria-label={tr('ui.advancedSearchDialog.note')}>
             <button className={notesOf === 'doc' ? 'on' : ''} aria-pressed={notesOf === 'doc'} onClick={() => setNotesOf('doc')}>{tr('ui.inspector.note_document')}</button>
             <button className={notesOf === 'project' ? 'on' : ''} aria-pressed={notesOf === 'project'} onClick={() => setNotesOf('project')}>{tr('group.project')}</button>
@@ -547,7 +564,7 @@ function AnnotationItem({ it, no, editable, editing, setEditing, authorName, onJ
 }
 
 // Synopsis image (aplicația de referință: Inspector > Synopsis > image). Stored as node.synopsisImage = media file name.
-function SynopsisImagePicker({ api, dir, node, onPatch, onError }) {
+function SynopsisImagePicker({ api, dir, node, onPatch, onError, projectOnly = false }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -574,9 +591,9 @@ function SynopsisImagePicker({ api, dir, node, onPatch, onError }) {
         {api.addMediaFiles && <button onClick={choose}>{node.synopsisImage ? tr('ui.inspector.schimba_imaginea') : tr('ui.inspector.imagine_sinopsis_2')}</button>}
         {node.synopsisImage && (
           <>
-            <label className="check">
+            {!projectOnly && <label className="check">
               <input type="checkbox" checked={node.showSynopsisImage !== false} onChange={(e) => onPatch({ showSynopsisImage: e.target.checked })} /> {tr('ui.inspector.pe_card')}
-            </label>
+            </label>}
             <button className="link" onClick={() => onPatch({ synopsisImage: null })}>{tr('ui.inspector.elimina')}</button>
           </>
         )}

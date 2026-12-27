@@ -1,3 +1,5 @@
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
+import { documentDisplayKinds } from '../lib/documentOrigin.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { cardHeight } from '../lib/panelsExtra.js';
 import { FolderIcon } from './Icons.jsx';
@@ -41,7 +43,7 @@ function SynopsisImage({ file, readMedia }) {
   return url ? <img className="card-image" src={url} alt="" /> : null;
 }
 
-function Card({ n, colors, keywordColors, onOpen, onPatch, readMedia, dragProps, style, className = '', pins, selected, inactive, tabStop, editing, onSelect, onKey, onEndEdit, tintCards = true, keywordStrips = true, onDropKeyword }) {
+function Card({ n, origins, colors, keywordColors, onOpen, onPatch, readMedia, dragProps, style, className = '', pins, selected, inactive, tabStop, editing, onSelect, onKey, onEndEdit, tintCards = true, keywordStrips = true, onDropKeyword }) {
   const [kwOver, setKwOver] = useState(false);
   const isKw = (e) => onDropKeyword && [...(e.dataTransfer?.types || [])].includes(KEYWORD_MIME);
   const stripColors = keywordStrips ? (n.keywords || []).map((k) => keywordColors[k]).filter(Boolean) : [];
@@ -115,7 +117,7 @@ function Card({ n, colors, keywordColors, onOpen, onPatch, readMedia, dragProps,
         ) : (
           <span className="card-title">
             {n.children ? <FolderIcon /> : null}
-            {n.title}
+            {n.title} <DocumentOriginBadge origin={origins?.get(n.id)} />
           </span>
         )}
         <button className="link card-open" onClick={() => onOpen(n.id)}>{t('ui.app.deschide')}</button>
@@ -176,6 +178,7 @@ function CorkboardBoard({ project, folder, onOpen, onPatch, onAdd, onMove, onReo
   const boardRef = useRef(null);
   const cork = { mode: 'grid', size: 'mediu', by: 'label', ratio: '3:5', spacing: 16, columns: 0, pins: false, ...(folder?.cork || {}) };
   const setCork = (patch) => folder && onPatch(folder.id, { cork: { ...cork, ...patch } });
+  const origins = documentDisplayKinds(project.tree);
   const colors = Object.fromEntries(project.labels.map((l) => [l.name, l.color]));
   const keywordColors = Object.fromEntries((project.keywordDefs || []).map((k) => [k.name, k.color]));
   // Filtered (aplicația de referință §11.4): a flat list of matches replaces the container's
@@ -261,7 +264,7 @@ function CorkboardBoard({ project, folder, onOpen, onPatch, onAdd, onMove, onReo
   // cleared on blur) but renders in the inactive colour while another surface owns the focus.
   const cardState = (n) => ({ selected: sel === n.id, inactive: !surfaceActive, tabStop: sel && items.some((x) => x.id === sel) ? sel === n.id : n.id === items[0]?.id, editing: editing === n.id, onSelect: setSel, onKey, onEndEdit: (id) => (setEditing(null), focusCard(id)) });
   const dropKeyword = onDropKeyword ? (id, name) => onDropKeyword(keywordDropTargets(id, selectedIds ? [...selectedIds] : sel ? [sel] : []), name) : undefined;
-  const common = { colors, keywordColors, onOpen, onPatch, readMedia, pins: Boolean(cork.pins), tintCards: labelColorIn?.cards !== false, keywordStrips: cork.keywordStrips !== false, onDropKeyword: dropKeyword };
+  const common = { origins, colors, keywordColors, onOpen, onPatch, readMedia, pins: Boolean(cork.pins), tintCards: labelColorIn?.cards !== false, keywordStrips: cork.keywordStrips !== false, onDropKeyword: dropKeyword };
 
   // Freeform: cards keep {x, y} in node.corkPos; "Fixează ordinea" writes the visual
   // order (top-to-bottom, left-to-right) back to the binder.
