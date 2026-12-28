@@ -21,8 +21,14 @@ The first explicit write creates editorial-feedback.v1.json in the project direc
 
 To revert, finish pending edits, close the test instance and preserve a copy of the complete project including the sidecar. Older builds ignore the file. To restore prior feedback use the matching backup with all writers closed. No down migration of manuscript text is required.
 
+## Release validation for 1.5.6
+
+After packaging, run node tests/e2e/editorial-core.cjs. It generates five EC fields and a synthetic two-document project. With EC_OVERLAY_MODULE set to the reviewed V3B projection module, the test verifies its SHA-256 and calls only overlay(project, proposal) on in-memory fixture data. Without that optional module the same field definitions are used locally. The test never invokes the production installation or publication path.
+
+The pinned overlay run on the Windows 1.5.6 package confirmed a visible ACK in 18.581 seconds, preserved an existing audit seal and an open circuit, and sent two simultaneous replies using the client adapter. One succeeded, one returned VERSION_CONFLICT. A repeated operation did not append a second revision. The Inspector displayed the winning response and document bytes stayed unchanged until intentional keyboard input. After typing, the new saved and rendered revision matched while the old seal remained pending and the modified anchor became STALE. No active manuscript was used.
+
 ## Evidence
 
 Run node tests/e2e/atelier-package.cjs after the Windows directory build. PNEUMA_TEST_BUILD selects a separate output directory. The fixture creates its own profile and project and starts a temporary Live client without installing client configuration. The real packaged run confirmed the next visible ACK in 17.949 seconds, read-only refusal, authorized reply, replay protection, version conflict and Inspector readback with unchanged document HTML. The independent archive test verified 9,035 entries. Local review ZIP SHA-256 was 3f8a0e230ad8695f5113a6933a7413951d48fc2e7012fcbed76bd258f17c8b08.
 
-The local package retains development baseline 1.5.5. Never distribute this directory as a replacement for the existing v1.5.5 assets. See ATELIER.md for version, tag and updater requirements. Real external Editorial Core ingestion, a live upgrade, rollback and hardware display inspection remain untested.
+The preceding evidence describes the pre-release 1.5.5 baseline. The release candidate uses 1.5.6. The packaged mcp/editorialCore.mjs exports editorialCore(client) for an authorized Live SDK client. Call list(), prepare(row, {op, author, text, signal}), then submit(change). Retain the same change object when retrying. Inspect current and superseded after readback. Stale anchors are blocked before submission. Version conflicts and anchor conflicts return explicit public codes from 1.5.6 onward. Never retry a changed intent under an old operation ID. Never distribute this directory as a replacement for the existing v1.5.5 assets. See ATELIER.md for version, tag and updater requirements. Real external Editorial Core ingestion, a live upgrade, rollback and hardware display inspection remain untested.

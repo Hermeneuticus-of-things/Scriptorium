@@ -19,6 +19,6 @@ Use the locked dependencies and run the repository test and build scripts. Run `
 
 ## Release and recovery
 
-This branch retains package and lockfile version 1.5.5. The existing v1.5.5 release predates these changes. The unpacked test directory is only a development artifact. An equal version will not offer an upgrade.
+The initial review build used 1.5.5. The updated package and lockfile use 1.5.6. The existing v1.5.5 release predates these changes. The unpacked test directory is only a development artifact. An equal version will not offer an upgrade.
 
 For distribution, use a new approved numeric version in the package and lockfile, matching vX.Y.Z tag, and the Windows workflow. Verify PneumaSofer-Setup-X.Y.Z.exe, PneumaSofer-X.Y.Z-portabil.exe and SHA256SUMS on the official release. Installed builds select Setup and portable builds select the portable asset. Verify the digest from GitHub, SHA256SUMS or release notes. A missing or incorrect digest blocks installation. If installer launch fails the app stays open. Save work and retain a backup before retrying with a verified matching release asset from the canonical Releases page. No actual upgrade or rollback was performed by the fixture.

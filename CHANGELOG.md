@@ -1,5 +1,5 @@
 # Jurnal de lansare — Pneuma Sofer
-## În pregătire
+## 1.5.6 — Inspector și conexiuni editoriale
 
 - Inspectorul distinge versiunea vizibilă de fișierul salvat și de auditul sigilat.
 - Conexiunile între idei păstrează referința, motivul și proveniența. Ancorele ambigue cer revizuire.

@@ -133,8 +133,15 @@ async function createSession({dir,wc,profile,appRoot,valid,onWrite}) {
             canWrite(a);
             if(a.mode!=='edit')deny('Explicit edit permission required');
           }
-          const value=require('../lib/editorialExchange.cjs').exchange(dir,input.change,'Live:'+a.id);
-          return name==='editorial_list' ? {items:value} : value;
+          try {
+            const value=require('../lib/editorialExchange.cjs').exchange(dir,input.change,'Live:'+a.id);
+            return name==='editorial_list' ? {items:value} : value;
+          } catch (error) {
+            // Return only stable conflict codes. Never expose filesystem details.
+            if (['VERSION_CONFLICT','OP_REUSED','STALE_OR_AMBIGUOUS','ANCHOR_CONFLICT','SCOPE_CONFLICT'].includes(error.message))
+              deny(error.message);
+            throw error;
+          }
         }
         if(name==='get_editorial_context')return conventions();
         if(name==='check_terminology'){
