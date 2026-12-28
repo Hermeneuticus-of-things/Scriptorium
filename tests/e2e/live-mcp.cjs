@@ -34,10 +34,15 @@ module.exports=async function testLive(page,dir,id){
     assert((await first('read_document',{id})).text.includes('Original'));
     await first('read_document',{id,project:'other'},true);
     await first('read_document',{id:'other'},true);
-    await editor.click();
-    await page.keyboard.press('Control+Home');
-    await page.keyboard.press('Control+Shift+End');
-    await page.waitForFunction(()=>window.getSelection().toString().includes('Original'),null,{timeout:2500});
+    // Target the editable paragraph, not the padding of the full editor.
+    // Select all through ProseMirror rather than platform-specific Home/End navigation.
+    await editor.getByText('Original fixture body.',{exact:true}).click();
+    await editor.press('ControlOrMeta+a');
+    const selected=await editor.evaluate(root=>{
+      const s=window.getSelection();
+      return {focused:root===document.activeElement,inside:root.contains(s.anchorNode)&&root.contains(s.focusNode),text:s.toString().trim()};
+    });
+    assert.deepEqual(selected,{focused:true,inside:true,text:'Original fixture body.'});
     assert((await first('get_selection')).text.includes('Original'));
     assert((await first('get_cursor_context')).before.includes('Original'));
     for(const name of ['highlight_passage','reveal_passage'])await first(name,{id,passage:'Original'});
