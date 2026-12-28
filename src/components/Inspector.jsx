@@ -2,6 +2,7 @@ import DocumentOriginBadge from './DocumentOriginBadge.jsx';
 import EditorialStatusBanner from './EditorialStatusBanner.jsx';
 import { documentDisplayKinds } from '../lib/documentOrigin.js';
 import PanelHost from './PanelHost.jsx';
+import EditorialExchange from './EditorialExchange.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tabKeys } from '../lib/tabKeys.js';
 import { incomingLinks } from '../lib/backlinks.js';
@@ -288,6 +289,8 @@ export default function Inspector({ onPatchMulti = null,
         </div>
       )}
 
+      {tab === 'notes' && api.editorialExchange && <EditorialExchange key={dir+':'+node.id}
+        api={api} dir={dir} project={project} node={node} authorName={authorName} dirty={isLocallyDirty} onOpen={onOpen}/>}
       {tab === 'notes' && (
         <div className="fields insp-sections">
             <Section id="synopsis" title={tr('ui.advancedSearchDialog.sinopsis')} open>

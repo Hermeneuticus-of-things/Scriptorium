@@ -128,6 +128,14 @@ async function createSession({dir,wc,profile,appRoot,valid,onWrite}) {
     let status='failed';
     try{
       const run=async()=>{
+        if(name==='editorial_list' || name==='editorial_feedback'){
+          if(name==='editorial_feedback'){
+            canWrite(a);
+            if(a.mode!=='edit')deny('Explicit edit permission required');
+          }
+          const value=require('../lib/editorialExchange.cjs').exchange(dir,input.change,'Live:'+a.id);
+          return name==='editorial_list' ? {items:value} : value;
+        }
         if(name==='get_editorial_context')return conventions();
         if(name==='check_terminology'){
           const {terms}=conventions();

@@ -26,6 +26,46 @@ function locate(editor,passage,highlight){
 export default function LiveEditor({api,dir,project,selectedId,view,editorRefs,dirty,saved,apply,english}){
   const [state,set]=useState(null), [error,setError]=useState('');
   const handler=useRef(),busy=useRef(new Set());
+  const current = useRef();
+  current.current = {dirty,selectedId};
+  useEffect(()=>{
+    if (!api.visibleRevision) return;
+    let stopped=false, running=false, timer;
+    const publish = detail => window.dispatchEvent(new CustomEvent('editorial-visible',{detail}));
+    const check=async()=>{
+      if (running || stopped) return;
+      running=true;
+      try {
+        const result=await handler.current({name:'get_rendered_revision',args:{id:selectedId}});
+        if (stopped) return;
+        if (document.hidden || current.current.dirty(selectedId) || result.id!==selectedId)
+          result.state='UNSAVED_OR_CONFLICT';
+        const proof=await api.visibleRevision(dir,result);
+        if (!stopped && !current.current.dirty(selectedId)) publish(proof);
+      } catch { if (!stopped) publish(null); }
+      finally { running=false; }
+    };
+    const invalidate=()=>{
+      publish(null);
+      api.visibleRevision(dir,null).catch(()=>{});
+      clearTimeout(timer);
+      timer=setTimeout(check,900);
+    };
+    const interval=setInterval(check,20000);
+    document.addEventListener('visibilitychange',invalidate);
+    const input=e=>{if(e.target?.closest?.('.ProseMirror')) invalidate();};
+    document.addEventListener('input',input,true);
+    invalidate();
+    return ()=>{
+      stopped=true;
+      clearTimeout(timer);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange',invalidate);
+      document.removeEventListener('input',input,true);
+      publish(null);
+      api.visibleRevision(dir,null).catch(()=>{});
+    };
+  },[api,dir,selectedId,view]);
   const label=(ro,en)=>english?en:ro;
   handler.current=async({name,args})=>{
     const docs=flatten(project.tree.find(n=>n.root==='draft')?.children||[]).filter(n=>n.type==='text').map(({id,title})=>({id,title}));

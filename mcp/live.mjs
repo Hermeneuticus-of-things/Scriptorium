@@ -32,4 +32,4 @@ const revisionPulse=async()=>{
   finally{clearTimeout(timeout);revisionBusy=false;}
 };
 revisionPulse();
-setInterval(revisionPulse,60000).unref();
+setInterval(revisionPulse,30000).unref();

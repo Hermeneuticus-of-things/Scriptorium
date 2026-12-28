@@ -496,7 +496,7 @@ const Editor = forwardRef(function Editor(
         ]);
         return {rendererSavedSha, rendererDocSha, expectedDocSha, equal, prefixMatches,
           stable:editor.state.doc===actual, composing:!!editor.view.composing,
-          visible:!!editor.view.dom.isConnected && editor.view.dom.getClientRects().length>0};
+          visible:!document.hidden && !!editor.view.dom.isConnected && editor.view.dom.getClientRects().length>0};
       },
       getText: () => editor?.getText() || '',
       // External update (other split pane, Inspector): replace only what changed so the caret stays put.

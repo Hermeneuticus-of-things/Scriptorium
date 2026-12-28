@@ -93,6 +93,8 @@ const NEW_READ_TOOLS = (ctx) => ({
 // Every renderer API (electron/preload.cjs) is either reachable over MCP (tool name) or GUI-only
 // (reason). A new preload function makes this test fail until it is listed here.
 const PRELOAD_COVERAGE = {
+  editorialExchange: 'gui: Inspector side of Live editorial_list and editorial_feedback',
+  visibleRevision: 'gui: visible window evidence, exposed separately by Live get_rendered_revision',
   editorialStatus: 'gui: passive saved-state banner and visible renderer acknowledgement',
   adaptiveAudit: 'audit_run',
   compileTitleProof: 'inspect_compile',
