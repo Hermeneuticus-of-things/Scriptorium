@@ -479,6 +479,25 @@ const Editor = forwardRef(function Editor(
         flushRef.current();
         return editor && !editor.isDestroyed ? storedTitlePrefix.current + editor.getHTML() : '';
       },
+      // Passive capture; never flush, write or move selection. Use the same title and HTML projection as setHtml.
+      getRenderRevision: async (raw) => {
+        if (!editor || editor.isDestroyed || typeof raw !== 'string') return null;
+        const projected = titleProjection(raw, titleNodeRef.current);
+        const expected = htmlToDoc(projected.html, editor.schema);
+        const actual = editor.state.doc;
+        const prefixMatches = storedTitlePrefix.current === projected.storagePrefix;
+        const equal = actual.eq(expected) && prefixMatches;
+        const digest = async (value) => {
+          const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+          return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+        };
+        const [rendererSavedSha, rendererDocSha, expectedDocSha] = await Promise.all([
+          digest(raw), digest(JSON.stringify(actual.toJSON())), digest(JSON.stringify(expected.toJSON()))
+        ]);
+        return {rendererSavedSha, rendererDocSha, expectedDocSha, equal, prefixMatches,
+          stable:editor.state.doc===actual, composing:!!editor.view.composing,
+          visible:!document.hidden && !!editor.view.dom.isConnected && editor.view.dom.getClientRects().length>0};
+      },
       getText: () => editor?.getText() || '',
       // External update (other split pane, Inspector): replace only what changed so the caret stays put.
       setHtml: (h, newerTitleNode) => {

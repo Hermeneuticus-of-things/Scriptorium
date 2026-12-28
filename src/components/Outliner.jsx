@@ -1,3 +1,5 @@
+import DocumentOriginBadge from './DocumentOriginBadge.jsx';
+import { documentDisplayKinds } from '../lib/documentOrigin.js';
 import React, { useMemo, useRef, useState } from 'react';
 import { binderNav } from '../lib/tree.js';
 import { htmlToText } from '../lib/text.js';
@@ -46,6 +48,7 @@ function loadColumns() {
 // inspector, quick-ref), the selected row keeps its place (aria-selected kept, never cleared on
 // blur) and renders in the inactive colour; back on the outliner it is active again.
 export default function Outliner({ project, root, counts, onOpen, onPatch, onMove, charCounts = null, docs = null, labelColorIn = null, filterNodes = null, surfaceActive = true }) {
+  const origins = useMemo(() => documentDisplayKinds(project.tree), [project.tree]);
   const [showSynopsis, setShowSynopsis] = useState(loadShowSynopsis);
   const toggleSynopsis = (on) => {
     setShowSynopsis(on);
@@ -369,7 +372,7 @@ export default function Outliner({ project, root, counts, onOpen, onPatch, onMov
                 ) : (
                   <button className="link" tabIndex={-1} onClick={() => { setSel(n.id); focusRow(n.id); }} onDoubleClick={(e) => { e.stopPropagation(); onOpen(n.id); }} title={t('ui.outliner.clic_selecteaza_dublu_clic_deschide')}>
                     {n.children ? <FolderIcon /> : <DocumentIcon />}
-                    {n.title}
+                    {n.title} <DocumentOriginBadge origin={origins.get(n.id)} />
                   </button>
                 )}
                 {showSynopsis && !columns.includes('synopsis') && (n.synopsis || sel === n.id) && (

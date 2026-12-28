@@ -15,6 +15,9 @@ pneuma-sync-*
 s1-*
 docs/assets/gif/frames/
 
+/release-exchange/
+/release-verified/
+
 # Playwright/e2e artifacts locale
 .qa/
 /audit/target/

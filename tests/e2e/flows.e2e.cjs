@@ -430,8 +430,11 @@ const flat = (nodes, out = []) => {
     const re = path.join(W, 'reimport');
     fs.mkdirSync(re, { recursive: true });
     const sourceDir=path.join(out,scriv);
-    const index=fs.readdirSync(sourceDir).find(f=>f.endsWith('.scrivx'));
-    check('project index .scrivx written', Boolean(index));
+    // The directory appears before export finishes. Copy only a complete index.
+    const index = await waitFor(() => fs.readdirSync(sourceDir).find(f =>
+      f.endsWith('.scrivx') && fs.readFileSync(path.join(sourceDir, f), 'utf8').trimEnd().endsWith('</ScrivenerProject>')
+    ));
+    if (!check('project index .scrivx written', Boolean(index))) return;
     const single=path.join(W,'single.scrivx');
     fs.copyFileSync(path.join(sourceDir,index),single);
     await answer(single);

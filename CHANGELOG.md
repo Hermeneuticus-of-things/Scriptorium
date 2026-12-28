@@ -1,4 +1,10 @@
 # Jurnal de lansare — Pneuma Sofer
+## 1.5.6 — Inspector și conexiuni editoriale
+
+- Inspectorul distinge versiunea vizibilă de fișierul salvat și de auditul sigilat.
+- Conexiunile între idei păstrează referința, motivul și proveniența. Ancorele ambigue cer revizuire.
+- Observațiile pe proiect, document și paragraf păstrează istoricul răspunsurilor. Live MCP refuză scrierile fără permisiune și versiunile depășite.
+- Contractul și revenirea sunt descrise în [ghidul de integrare](docs/EDITORIAL-EXCHANGE.md).
 
 ## 1.5.0 · Conexiuni MCP și Audit Preuma
 

@@ -26,12 +26,67 @@ function locate(editor,passage,highlight){
 export default function LiveEditor({api,dir,project,selectedId,view,editorRefs,dirty,saved,apply,english}){
   const [state,set]=useState(null), [error,setError]=useState('');
   const handler=useRef(),busy=useRef(new Set());
+  const current = useRef();
+  current.current = {dirty,selectedId};
+  useEffect(()=>{
+    if (!api.visibleRevision) return;
+    let stopped=false, running=false, timer;
+    const publish = detail => window.dispatchEvent(new CustomEvent('editorial-visible',{detail}));
+    const check=async()=>{
+      if (running || stopped) return;
+      running=true;
+      try {
+        const result=await handler.current({name:'get_rendered_revision',args:{id:selectedId}});
+        if (stopped) return;
+        if (document.hidden || current.current.dirty(selectedId) || result.id!==selectedId)
+          result.state='UNSAVED_OR_CONFLICT';
+        const proof=await api.visibleRevision(dir,result);
+        if (!stopped && !current.current.dirty(selectedId)) publish(proof);
+      } catch { if (!stopped) publish(null); }
+      finally { running=false; }
+    };
+    const invalidate=()=>{
+      publish(null);
+      api.visibleRevision(dir,null).catch(()=>{});
+      clearTimeout(timer);
+      timer=setTimeout(check,900);
+    };
+    const interval=setInterval(check,20000);
+    document.addEventListener('visibilitychange',invalidate);
+    const input=e=>{if(e.target?.closest?.('.ProseMirror')) invalidate();};
+    document.addEventListener('input',input,true);
+    invalidate();
+    return ()=>{
+      stopped=true;
+      clearTimeout(timer);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange',invalidate);
+      document.removeEventListener('input',input,true);
+      publish(null);
+      api.visibleRevision(dir,null).catch(()=>{});
+    };
+  },[api,dir,selectedId,view]);
   const label=(ro,en)=>english?en:ro;
   handler.current=async({name,args})=>{
     const docs=flatten(project.tree.find(n=>n.root==='draft')?.children||[]).filter(n=>n.type==='text').map(({id,title})=>({id,title}));
     const doc=docs.find(d=>d.id===selectedId);
     const editor=editorRefs.current.get(selectedId)?.editor;
     const ready=!!doc&&!!editor&&!editor.isDestroyed&&editor.view.dom.isConnected;
+    // New passive acknowledgement intentionally precedes any flush of local author edits.
+    if(name==='get_rendered_revision'){
+      const id=doc?.id||null;
+      if(!doc)return {id:null,selectedId,view,state:selectedId?'NON_MANUSCRIPT_VIEW':'NO_DOCUMENT'};
+      if(args.id && id!==args.id)return {id,view,state:'SAVED_NOT_OPEN'};
+      const handle=editorRefs.current.get(id);
+      if(!ready||!handle?.getRenderRevision)return {id,view,state:'RENDERER_NOT_READY'};
+      if(dirty(id)||busy.current.has(id)||editor.view.composing)return {id,view,state:'UNSAVED_OR_CONFLICT'};
+      const raw=saved(id);
+      if(typeof raw!=='string')return {id,view,state:'RENDERER_BASE_UNAVAILABLE'};
+      const result=await handle.getRenderRevision(raw);
+      if(!result||dirty(id)||busy.current.has(id)||editor.view.composing||result.composing||!result.stable||
+        saved(id)!==raw)return {id,view,state:'UNSAVED_OR_CONFLICT'};
+      return {id,view,...result,state:result.equal&&result.visible?'VISIBLE_CURRENT_RENDERER':'RENDERER_PENDING'};
+    }
     if(['get_unsaved_status','get_active_document','get_editor_state','get_selection','get_cursor_context'].includes(name)){
       for(const handle of editorRefs.current.values())handle.flush?.();
     }

@@ -947,6 +947,48 @@ handle('doc:read', async (_e, dir, id, kind) => {
   noteSelfWrite(path.join(dir, kind, `${id}.html`), html);
   return html;
 });
+// Passive Inspector: no document content, no flush, no new Live session.
+const visibleRevisions = new WeakMap();
+handle('editorial:exchange', (e,dir,change) => {
+  assertOpened(dir);
+  assertOwner(e.sender,dir);
+  if (claims.dirOf(e.sender.id)!==dir || claims.ownerOf(dir)!==e.sender.id ||
+      e.senderFrame!==e.sender.mainFrame || !isAppUrl(e.sender.getURL())) throw Error('Active project required');
+  return require('../lib/editorialExchange.cjs').exchange(dir,change);
+});
+handle('editorial:visible', (e,dir,result) => {
+  assertOpened(dir);
+  assertOwner(e.sender,dir);
+  visibleRevisions.delete(e.sender);
+  if (!result?.id) return null;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const visible = Boolean(win?.isVisible() && !win.isMinimized());
+  const diskSha = require('node:crypto').createHash('sha256').update(store.readDoc(dir,result.id)).digest('hex');
+  const {rendererAck,createAckCache} = require('../lib/renderAck.cjs');
+  const ack = rendererAck({id:result.id},result,diskSha,visible);
+  const cache = createAckCache();
+  cache.put(ack);
+  visibleRevisions.set(e.sender,{dir,cache});
+  return {id:result.id, state:ack.state, diskSha, rendererDocSha:ack.rendererDocSha, at:new Date().toISOString()};
+});
+handle('editorial:status', async (e, dir, id) => {
+  assertOpened(dir); assertOwner(e.sender, dir);
+  const status = require('../lib/editorialStatus.cjs').readEditorialStatus(dir, id);
+  if (!status.eligible || !status.savedSha) return status;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const visible = !!win && win.isVisible() && !win.isMinimized();
+  let ack = null;
+  if (visible) {
+    const session = liveSessions.get(e.sender.id);
+    if (session) {
+      try { ack = (await session).getAck?.(id,status.savedSha) || null; } catch { /* pending */ }
+    }
+  }
+  const current = visibleRevisions.get(e.sender);
+  if (current?.dir === dir) ack = current.cache.get(id,status.savedSha,visible);
+  return { ...status, rendererAck: ack };
+});
+
 handle('doc:write', (e, dir, id, kind, html) => {
   assertOpened(dir);
   assertOwner(e.sender, dir);

@@ -138,13 +138,13 @@ export default function AppearancePane({ s, setS, set, comp, setComp, pickBgImag
       <>
         <label>
           {t('set.theme')}
-          <select value={s.theme} onChange={set('theme')}>
+          <select value={s.theme} data-setting-id="theme" onChange={set('theme')}>
             {['system', 'light', 'dark', 'sepia'].map((x) => <option key={x} value={x}>{t(`set.theme.${x}`)}</option>)}
           </select>
         </label>
         <label>
           {t('ui.settingsDialog.aspect_interfata')}
-          <select value={s.uiStyle} onChange={set('uiStyle')}>
+          <select value={s.uiStyle} data-setting-id="uiStyle" onChange={set('uiStyle')}>
             <option value="classic">{t('ui.look.clasic')}</option>
             <option value="modern">Modern</option>
           </select>
@@ -152,32 +152,32 @@ export default function AppearancePane({ s, setS, set, comp, setComp, pickBgImag
         <div className="row">
           <label>
             {t('set.editorFont')}
-            <select value={s.editorFont} onChange={set('editorFont')}>
+            <select value={s.editorFont} data-setting-id="editorFont" onChange={set('editorFont')}>
               {!FONTS.some(([v]) => v === s.editorFont) && <option value={s.editorFont}>{s.editorFont}</option>}
               {FONTS.map(([v, n]) => <option key={v} value={v} style={{ fontFamily: v }}>{n}</option>)}
             </select>
           </label>
           <label>
             {t('set.fontSize')}
-            <input type="number" min="12" max="32" value={s.fontSize} onChange={set('fontSize')} />
+            <input type="number" min="12" max="32" value={s.fontSize} data-setting-id="fontSize" onChange={set('fontSize')} />
           </label>
           <label>
             {t('set.editorPadX')}
-            <input type="number" min="0" max="200" value={s.editorPadX ?? 48} onChange={set('editorPadX')} />
+            <input type="number" min="0" max="200" value={s.editorPadX ?? 48} data-setting-id="editorPadX" onChange={set('editorPadX')} />
           </label>
           <label>
             {t('set.editorPadY')}
-            <input type="number" min="0" max="200" value={s.editorPadY ?? 24} onChange={set('editorPadY')} />
+            <input type="number" min="0" max="200" value={s.editorPadY ?? 24} data-setting-id="editorPadY" onChange={set('editorPadY')} />
           </label>
         </div>
         <div className="row">
           <label>
             {t('set.lineHeight')}
-            <input type="number" min="1" max="3" step="0.1" value={s.lineHeight} onChange={set('lineHeight')} />
+            <input type="number" min="1" max="3" step="0.1" value={s.lineHeight} data-setting-id="lineHeight" onChange={set('lineHeight')} />
           </label>
           <label>
             {t('set.pageWidth')}
-            <input type="number" min="25" max="120" value={s.pageWidth} onChange={set('pageWidth')} />
+            <input type="number" min="25" max="120" value={s.pageWidth} data-setting-id="pageWidth" onChange={set('pageWidth')} />
           </label>
         </div>
         <div className="row">
@@ -254,7 +254,7 @@ export default function AppearancePane({ s, setS, set, comp, setComp, pickBgImag
           {font('binderFont', t('ui.look.font_binder'))}
           <label>
             {t('set.binderFontSize')}
-            <input type="number" min="10" max="22" value={s.binderFontSize} onChange={set('binderFontSize')} />
+            <input type="number" min="10" max="22" value={s.binderFontSize} data-setting-id="binderFontSize" onChange={set('binderFontSize')} />
           </label>
         </div>
         <div className="look-grid">
