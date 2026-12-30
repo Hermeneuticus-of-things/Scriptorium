@@ -223,7 +223,7 @@ function loadUi(dir) {
 }
 function saveUi(dir, ui) {
   try {
-    localStorage.setItem(`pneuma-ui:${dir}`, JSON.stringify(ui));
+    localStorage.setItem(`pneuma-ui:${dir}`, JSON.stringify({ lastEdit: loadUi(dir).lastEdit, ...ui }));
   } catch {
     /* storage unavailable: not critical */
   }
@@ -1352,7 +1352,9 @@ export default function App({ api: apiProp }) {
       const all = flatten(res.project.tree).filter((n) => !n.root);
       const ui = loadUi(res.dir);
       const firstText = flatten(res.project.tree[0].children).find((n) => n.type === 'text');
-      const start = ui.selectedId && findNode(res.project.tree, ui.selectedId) ? ui.selectedId : firstText ? firstText.id : res.project.tree[0].id;
+      const resume = ui.lastEdit;
+      const edited = resume && flatten(res.project.tree[0].children).find(n => n.type === 'text' && n.id === resume.id);
+      const start = edited ? edited.id : ui.selectedId && findNode(res.project.tree, ui.selectedId) ? ui.selectedId : firstText ? firstText.id : res.project.tree[0].id;
       const initial = all.find((n) => n.id === start && n.type === 'text') || null;
       const entries = initial ? [[initial.id, await api.readDoc(res.dir, initial.id, 'docs')]] : [];
       const cache = Object.fromEntries(entries);
@@ -1404,7 +1406,7 @@ export default function App({ api: apiProp }) {
       setSelectedId(start);
       setSelectedIds(new Set([start]));
       setNav({ stack: [start], index: 0 });
-      setView(ui.view || settingsRef.current?.defaultView || 'editor');
+      setView(edited ? 'editor' : ui.view || settingsRef.current?.defaultView || 'editor');
       if (ui.widths) setWidths(ui.widths);
       if (ui.aiPanelMode !== undefined) setAiPanelMode(Boolean(ui.aiPanelMode));
       if (ui.aiFloat) setAiFloat(ui.aiFloat);
@@ -4190,6 +4192,13 @@ export default function App({ api: apiProp }) {
     label: (k) => tr(k),
     item: menuItem,
   });
+  const helpMenu = menuLayout.find(m => m.group === 'help');
+  const englishMenu = settings.language === 'en';
+  helpMenu?.items.unshift(
+    fileMenuAction('openCommandsHub', englishMenu ? 'Commands…' : 'Comenzi…', () => setDialog('commandsHub')),
+    fileMenuAction('openSettingsHub', englishMenu ? 'Settings…' : 'Setări…', () => setDialog('settingsHub')),
+    '-',
+  );
   menuLayoutRef.current = menuLayout;
 
   // Top toolbar from the customizable registry (src/lib/toolbars.js).
@@ -4355,8 +4364,6 @@ export default function App({ api: apiProp }) {
           </nav>
         )}
         {toolbars.top.map((id, i) => renderTopItem(id, i))}
-        <button type="button" className="tb-btn" title="Setări aplicație și proiect" onClick={()=>setDialog('settingsHub')}>⚙ Setări</button>
-        <button type="button" className="tb-btn" title="Caută comenzi (Ctrl+Shift+P)" onClick={()=>setDialog('commandsHub')}>⌕ Comenzi</button>
         {/* AI status on the bar: green when AI is on with a working key, red otherwise; the box turns it on/off. */}
         <label hidden={settings.hasApiKey !== true}
           className={`ai-status ${aiEnabled && settings.hasApiKey ? 'on' : 'off'}`}
@@ -4549,6 +4556,7 @@ export default function App({ api: apiProp }) {
                 scriptFormat={scriptFormat}
                 key={`${selected.id}-${docsState[selected.id] === undefined ? 'loading' : 'ready'}-${smartQuotes}-${Boolean(selected.locked)}-${Boolean(team.lockOf(selected.id))}-${corrKey}`}
                 historyKey={selected.id}
+                resumeDir={dir}
                 corrections={corrections}
                 defaultFormatting={project.defaultFormatting}
                 showInvisibles={settings.showInvisibles}

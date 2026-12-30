@@ -1,4 +1,10 @@
 # Jurnal de lansare — Pneuma Sofer
+## 1.5.7 - Reluarea scrisului
+
+- Meniul Ajutor include Comenzi și Setări. Bara de lângă Inspector rămâne liberă.
+- Editorial Core afișează starea auditului și permite extinderea detaliilor tehnice.
+- La redeschidere, editorul principal reia ultimul text editat din manuscris. Poziția cursorului și derularea se păstrează local, separat pentru fiecare proiect.
+
 ## 1.5.6 — Inspector și conexiuni editoriale
 
 - Inspectorul distinge versiunea vizibilă de fișierul salvat și de auditul sigilat.

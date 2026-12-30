@@ -39,10 +39,13 @@ export default function EditorialStatusBanner({api,dir,project,node,isLocallyDir
  const ack=!dirty&&r?.rendererAck&&r.rendererAck.id===id&&r.rendererAck.diskSha===r.savedSha?r.rendererAck:null;
  return <section className="ec-inspector-banner" data-ec-native-state={r?.status||'PENDING'} aria-label={L('Starea Editorial Core','Editorial Core status')}>
    <div className="ec-inspector-title"><strong>EDITORIAL CORE</strong><span className={'ec-inspector-pill '+(nativeMatch?'match':'pending')}>{nativeMatch?L('Text salvat = sigiliu','Saved text = seal'):L('Audit în așteptare','Audit pending')}</span></div>
+   <div className="ec-inspector-detail">{dirty?L('Editare locală nesalvată; renderer în așteptare','Unsaved local edit; renderer pending'):ack?L('Renderer confirmat la ','Renderer confirmed at ')+time(ack.at):L('Renderer neconfirmat','Renderer unconfirmed')}{r?.readPending||failed?' · '+L('Recitire în așteptare','Readback pending'):''}</div>
+   <details>
+     <summary>{L('Detalii de verificare','Verification details')}</summary>
    <div><strong>{L('Text salvat','Saved text')}</strong> <code title={r?.savedSha||''}>{short(r?.savedSha)}</code> · {time(r?.savedAt)}</div>
    <div><strong>{L('Ultimul audit sigilat','Latest sealed audit')}</strong> <code title={sealedSha||''}>{short(sealedSha)}</code> <span title={run||''}>{run?(run.slice(0,8)+'…'):''}</span></div>
-   <div className="ec-inspector-detail">{dirty?L('Editare locală nesalvată; renderer în așteptare','Unsaved local edit; renderer pending'):ack?L('Renderer confirmat la ','Renderer confirmed at ')+time(ack.at):L('Renderer neconfirmat','Renderer unconfirmed')}{r?.readPending||failed?' · '+L('Recitire în așteptare','Readback pending'):''}</div>
    {seal&&<div className="ec-inspector-detail"><strong>{L('Semnale din ultimul audit','Signals from latest audit')}: </strong>{Object.entries(seal.counts||{}).map(([k,v])=>k+': '+v).join(' · ')||L('Fără semnale localizate în audit','No localized audit signals')} · <strong>{L('Surse deschise','Open sources')}: {seal.routes===11?seal.sourceOpen+'/'+seal.routes:L('neconfirmate','unconfirmed')}</strong></div>}
    {r?.checkedAt&&<small>{L('Verificat la','Checked at')} {time(r.checkedAt)}</small>}
+   </details>
  </section>;
 }

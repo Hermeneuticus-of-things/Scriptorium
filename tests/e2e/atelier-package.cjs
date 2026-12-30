@@ -14,17 +14,22 @@ let app,checks=[];(async()=>{try{
  assert.equal(path.resolve(safe.profile),path.resolve(profile));page.setDefaultTimeout(10000);
  await app.evaluate(({dialog},dir)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dir]});},dir);
  await page.getByRole('button',{name:/deschide un proiect pneuma/i}).click({timeout:15000});
- await page.getByRole('button',{name:'⚙ Setări',exact:true}).waitFor({timeout:15000});
+ await page.locator('.prose .ProseMirror').first().waitFor({timeout:15000});
+ const openSettings=()=>app.evaluate(({Menu,BrowserWindow})=>{
+   const help=Menu.getApplicationMenu().items.find(item=>item.label==='Ajutor');
+   const settings=help.submenu.items.find(item=>item.label==='Setări…');
+   settings.click(settings,BrowserWindow.getFocusedWindow(),{});
+ });
  const projectBefore=crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,'project.json'))).digest('hex');
- await page.getByRole('button',{name:'⚙ Setări',exact:true}).click();await page.getByRole('heading',{name:'Setări aplicație'}).waitFor();await page.getByRole('heading',{name:'Setări proiect'}).waitFor();checks.push('two settings scopes');
+ await openSettings();await page.getByRole('heading',{name:'Setări aplicație'}).waitFor();await page.getByRole('heading',{name:'Setări proiect'}).waitFor();checks.push('two settings scopes');
  const input=page.locator('.setting-search input').first();await input.fill('permisiuni mcp');await page.getByRole('button',{name:/Permisiuni MCP/}).first().click();
  await page.locator('[data-setting-id="mcp.permissions"].setting-search-target').waitFor({timeout:8000});
  assert.equal(await page.locator('[data-setting-id="mcp.permissions"]').inputValue(),'propose');
  assert.equal(await page.locator('[data-setting-id="mcp.share"] input').isChecked(),false);
  checks.push('MCP exact target visible with AI disabled, permission and share unchanged');
- await page.getByRole('button',{name:/Anuleaz/i}).first().click();await page.getByRole('button',{name:'⚙ Setări',exact:true}).click();await page.locator('.setting-search input').first().fill('salvare automata');await page.getByRole('button',{name:/salvare automata|salveaza automat|salvare automat/i}).first().click();
+ await page.getByRole('button',{name:/Anuleaz/i}).first().click();await openSettings();await page.locator('.setting-search input').first().fill('salvare automata');await page.getByRole('button',{name:/salvare automata|salveaza automat|salvare automat/i}).first().click();
  await page.locator('[data-setting-id="autosaveSec"].setting-search-target').waitFor({timeout:8000});checks.push('app exact autosave control');
- await page.getByRole('button',{name:/Anuleaz/i}).first().click();await page.getByRole('button',{name:'⚙ Setări',exact:true}).click();await page.locator('.setting-search input').first().fill('isbn');await page.getByRole('button',{name:/ISBN/}).first().click();await page.locator('[data-setting-id="d.isbn"].setting-search-target').waitFor({timeout:8000});checks.push('project exact ISBN control');
+ await page.getByRole('button',{name:/Anuleaz/i}).first().click();await openSettings();await page.locator('.setting-search input').first().fill('isbn');await page.getByRole('button',{name:/ISBN/}).first().click();await page.locator('[data-setting-id="d.isbn"].setting-search-target').waitFor({timeout:8000});checks.push('project exact ISBN control');
  assert.equal(await page.locator('[data-setting-id="d.isbn"]').inputValue(),'');
  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,'project.json'))).digest('hex'),projectBefore);checks.push('project file unchanged');
  await page.keyboard.press('Escape');

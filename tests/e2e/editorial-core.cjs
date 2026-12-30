@@ -24,13 +24,13 @@ if(process.env.EC_OVERLAY_MODULE){
 store.saveProject(dir,projected);store.writeDoc(dir,ch.id,'docs','<h1>1.1. Fixture</h1><p>Synthetic body.</p>');
 let app,checks=[];(async()=>{try{
  const env={...process.env,APPDATA:appdata,LOCALAPPDATA:appdata};delete env.PORTABLE_EXECUTABLE_DIR;delete env.ELECTRON_RUN_AS_NODE;delete env.PNEUMA_LIVE_KEY;
- app=await _electron.launch({executablePath:path.join(root,process.env.PNEUMA_TEST_BUILD || 'release','win-unpacked','Pneuma Sofer.exe'),args:['--user-data-dir='+profile],cwd:root,env,timeout:60000});
+ app=await _electron.launch({executablePath:process.env.PNEUMA_SOURCE_TEST ? require('electron') : path.join(root,process.env.PNEUMA_TEST_BUILD || 'release','win-unpacked','Pneuma Sofer.exe'),args:[...(process.env.PNEUMA_SOURCE_TEST ? [root] : []),'--user-data-dir='+profile],cwd:root,env,timeout:60000});
  const page=await app.firstWindow({timeout:30000});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const safe=await app.evaluate(({app,BrowserWindow})=>({profile:app.getPath('userData'),appdata:app.getPath('appData'),windows:BrowserWindow.getAllWindows().map(w=>({visible:w.isVisible(),focused:w.isFocused()}))}));
  assert.equal(path.resolve(safe.profile),path.resolve(profile));page.setDefaultTimeout(10000);
  await app.evaluate(({dialog},dir)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dir]});},dir);
  await page.getByRole('button',{name:/deschide un proiect pneuma/i}).click({timeout:15000});
- await page.getByRole('button',{name:'⚙ Setări',exact:true}).waitFor({timeout:15000});
+ await page.getByText('1.1. Fixture',{exact:true}).first().waitFor({timeout:15000});
  await page.getByText('1.1. Fixture',{exact:true}).first().click();
  const inspector=page.locator('aside.inspector'),tabs=inspector.getByRole('tab');
  await tabs.nth(0).click();
@@ -44,6 +44,13 @@ let app,checks=[];(async()=>{try{
    await page.waitForFunction(old=>document.querySelector('.editorial-exchange small')?.innerText!==old,prior,{timeout:45000});
  await panel.locator('[data-render-state="ACK_VISIBLE_NATIVE"]').waitFor({timeout:55000});
  assert(Date.now()-started<60000);checks.push('visible ACK in '+(Date.now()-started)+'ms');
+ const details=inspector.locator('.ec-inspector-banner details');
+ assert.equal(await details.evaluate(d=>d.open),false);
+ await details.locator('summary').click();
+ assert(await details.locator('code').first().isVisible());
+ assert(await inspector.locator('.ec-inspector-banner').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ await details.locator('summary').click();
+ checks.push('compact audit panel and expandable verification details');
  const initial=store.readDoc(dir,ch.id);
  const status=()=>page.evaluate(({dir,id})=>window.api.editorialStatus(dir,id),{dir,id:ch.id});
  const proof=await status();
