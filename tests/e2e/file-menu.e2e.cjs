@@ -170,6 +170,17 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
       console.log('PASS resume last edit after browsing away and reopening');
       return;
     }
+    if(process.env.PNEUMA_EXTERNAL_CHECK==='1'){
+      await editor.getByText('Original fixture body.').click();
+      await editor.press('Home');
+      await editor.evaluate(e=>{ window.externalProbe={node:e,head:e.editor.state.selection.head}; });
+      for(const text of ['External fixture body.', 'Original fixture body.']){
+        store.writeDoc(dir,a.id,'docs','<p>'+text+'</p>');
+        await editor.getByText(text,{exact:true}).waitFor({timeout:15000});
+        assert(await editor.evaluate(e=>window.externalProbe?.node===e&&e.editor.state.selection.head===window.externalProbe.head));
+      }
+      console.log('PASS external edits preserve window, editor and caret');
+    }
     await require('./live-mcp.cjs')(page,dir,a.id);
     if(process.env.PNEUMA_ONLY_LIVE==='1')return;
     const live = await menu(app);

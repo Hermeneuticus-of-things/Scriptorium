@@ -1,4 +1,10 @@
 # Jurnal de lansare — Pneuma Sofer
+## 1.5.8 - Căutare în program
+
+- Lângă Ajutor, Caută deschide căutarea în comenzi și articole de ajutor. Scurtătura este Ctrl+Shift+H.
+- Explicațiile apar în fereastra de căutare. Comenzile disponibile pot fi lansate direct, inclusiv Setări.
+- Căutarea nu indexează proiectul sau textul cărții.
+
 ## 1.5.7 - Reluarea scrisului
 
 - Meniul Ajutor include Comenzi și Setări. Bara de lângă Inspector rămâne liberă.

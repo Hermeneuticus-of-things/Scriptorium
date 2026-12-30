@@ -40,6 +40,19 @@ let app,checks=[];(async()=>{try{
  assert.equal(await page.locator('.tb-btn').filter({hasText:/Comenzi|Setări/}).count(),0);
  await page.locator('.settings-dialog > button').last().click();
  checks.push('Help > Commands and clear toolbar');
+ await app.evaluate(({BrowserWindow})=>{
+   const item=global.fixtureMenu.items.at(-1);
+   if(!item.label.includes('Caută'))throw Error('Missing program search');
+   item.click(item,BrowserWindow.getAllWindows()[0],{});
+ });
+ const finder=page.locator('.help-finder');
+ await finder.locator('input').fill('cum creez o carte noua');
+ await finder.getByRole('option').filter({hasText:/Creează o carte nouă/}).first().click();
+ await finder.locator('.program-answer').getByText(/Pe ecranul de start/).waitFor();
+ await finder.locator('input').fill('setari');
+ await finder.getByText('Setări…',{exact:true}).first().click();
+ await page.locator('.settings-dialog > button').last().click();
+ checks.push('Program search and help article');
  const projectBefore=crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,'project.json'))).digest('hex');
  await openSettings();await page.getByRole('heading',{name:'Setări aplicație'}).waitFor();await page.getByRole('heading',{name:'Setări proiect'}).waitFor();checks.push('two settings scopes');
  const input=page.locator('.setting-search input').first();await input.fill('permisiuni mcp');await page.getByRole('button',{name:/Permisiuni MCP/}).first().click();
