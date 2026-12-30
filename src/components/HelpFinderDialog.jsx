@@ -17,7 +17,7 @@ export default function HelpFinderDialog({ commands = [], onClose, onRunCommand 
   // Comenzile reale, mapate la forma de articol ca să treacă prin același motor de căutare.
   const cmdArticles = useMemo(() => commands.map((c) => ({
     id: `cmd:${c.id}`, title: c.label, summary: c.hint || t('helpfinder.runCommand'),
-    category: c.group, contentType: 'command', difficulty: '', keywords: [c.group, c.id, c.key || '', t('group.' + c.group)],
+    category: c.group, contentType: 'command', difficulty: '', keywords: [c.group, c.id, c.key || '', t(`group.${c.group}`)],
     commandIds: [c.id], shortcut: c.key || '',
   })), [commands]);
 

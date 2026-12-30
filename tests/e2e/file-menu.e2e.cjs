@@ -71,6 +71,7 @@ if (process.env.PNEUMA_RESUME_TEST==='1') {
 store.saveProject(dir, p);
 store.writeDoc(dir, a.id, 'docs', '<p>Original fixture body.</p>');
 
+if(process.env.PNEUMA_SNAPSHOT_CHECK==='1')store.addSnapshot(dir,a.id,{name:'Earlier',date:new Date().toISOString(),html:'<p>Earlier fixture body.</p>'});
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function eventually(fn, label, timeout = 12000) {
   const end = Date.now() + timeout;
@@ -170,6 +171,7 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
       console.log('PASS resume last edit after browsing away and reopening');
       return;
     }
+    if(process.env.PNEUMA_SNAPSHOT_CHECK==='1') await require('./snapshot-contrast.cjs')(page);
     if(process.env.PNEUMA_EXTERNAL_CHECK==='1'){
       await editor.getByText('Original fixture body.').click();
       await editor.press('Home');

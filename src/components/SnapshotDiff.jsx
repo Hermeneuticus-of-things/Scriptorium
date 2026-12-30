@@ -12,6 +12,9 @@ const LEVELS_COARSE_FIRST = [...DIFF_LEVELS].reverse(); // paragraf, frază, sin
 
 export default function SnapshotDiff({ aHtml, bHtml, aName, bLabel, diffLevel, onDiffLevel, boxRef }) {
   const [current, setCurrent] = useState(-1);
+  const [contrast, setContrast] = useState(() => {
+    try { return localStorage.getItem('snapshot-high-contrast') === '1'; } catch { return false; }
+  });
   const diffRef = boxRef;
   const diff = useMemo(() => diffText(htmlToText(aHtml), htmlToText(bHtml), diffLevel), [aHtml, bHtml, diffLevel]);
   const starts = useMemo(() => changeStarts(diff), [diff]);
@@ -32,8 +35,8 @@ export default function SnapshotDiff({ aHtml, bHtml, aName, bLabel, diffLevel, o
     setTimeout(() => diffRef?.current?.querySelector(`[data-change="${next}"]`)?.scrollIntoView?.({ block: 'nearest' }), 0);
   };
   return (
-    <div className="snap-compare-pane">
-      <p className="muted small">
+    <div className="snap-compare-pane" data-contrast={contrast ? "high" : "normal"}>
+      <p className="snap-legend small">
         <del>{tr('ui.inspector.sters')}</del> {tr('ui.inspector.fata_de')}„{aName}” · <ins>{tr('ui.inspector.adaugat')}</ins> {tr('ui.inspector.in')} {bLabel}
       </p>
       <div className="snap-nav">
@@ -43,6 +46,10 @@ export default function SnapshotDiff({ aHtml, bHtml, aName, bLabel, diffLevel, o
             {LEVELS_COARSE_FIRST.map((l) => <option key={l} value={l}>{tr(`ui.inspector.diff_${l}`)}</option>)}
           </select>
         </label>
+        <button className="snap-contrast" aria-pressed={contrast} onClick={() => {
+          setContrast(!contrast);
+          try { localStorage.setItem('snapshot-high-contrast', contrast ? '0' : '1'); } catch { /* session only */ }
+        }}>{tr('ui.snap.highContrast')}</button>
         <button className="snap-prev" onClick={() => jump(-1)} disabled={!starts.length} aria-label={tr('ui.snap.prev_change')} title={tr('ui.snap.prev_change')}>◀</button>
         <button className="snap-next" onClick={() => jump(1)} disabled={!starts.length} aria-label={tr('ui.snap.next_change')} title={tr('ui.snap.next_change')}>▶</button>
         <span className="snap-count muted small" aria-live="polite">{starts.length ? `${current < 0 ? '–' : current + 1} / ${starts.length}` : tr('ui.snap.no_changes')}</span>

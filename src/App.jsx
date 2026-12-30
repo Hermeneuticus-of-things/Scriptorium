@@ -5123,7 +5123,7 @@ export default function App({ api: apiProp }) {
       )}
       {helpFinder && (
         <HelpFinderDialog
-          commands={[...Object.values(commands).filter(c => !c.hidden && c.id !== 'helpFinder'),
+          commands={[...Object.values(commands).filter((c) => !c.hidden).filter(c => c.id !== 'helpFinder'),
             ...helpMenu.items.slice(0, 2).map(item => ({id:item.commandId, label:item.label, group:'help', run:item.action}))]}
           onClose={() => setHelpFinder(false)}
           onRunCommand={(c) => { if (!c.disabled) c.run(); }}

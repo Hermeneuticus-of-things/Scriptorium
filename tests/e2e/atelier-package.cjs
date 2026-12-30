@@ -6,6 +6,7 @@ store.writeDoc(dir,other.id,'docs','<p>Target idea</p>');
 const fields=['Reader question','Closure proof','Revision','Sealed version','Editorial state'];
 book.customFields=fields.map((title,i)=>({title,id:'field'+i,type:'text'}));
 store.saveProject(dir,book);store.writeDoc(dir,ch.id,'docs','<h1>1.1. Fixture</h1><p>Synthetic body.</p>');
+if(process.env.PNEUMA_SNAPSHOT_CHECK==='1')store.addSnapshot(dir,ch.id,{name:'Earlier',date:new Date().toISOString(),html:'<p>Earlier text.</p>'});
 let app,checks=[];(async()=>{try{
  const env={...process.env,APPDATA:appdata,LOCALAPPDATA:appdata};delete env.PORTABLE_EXECUTABLE_DIR;delete env.ELECTRON_RUN_AS_NODE;delete env.PNEUMA_LIVE_KEY;
  app=await _electron.launch({executablePath:process.env.PNEUMA_TEST_EXE || path.join(root,process.env.PNEUMA_TEST_BUILD || 'release','win-unpacked','Pneuma Sofer.exe'),args:['--user-data-dir='+profile],cwd:root,env,timeout:60000});
@@ -53,6 +54,7 @@ let app,checks=[];(async()=>{try{
  await finder.getByText('Setări…',{exact:true}).first().click();
  await page.locator('.settings-dialog > button').last().click();
  checks.push('Program search and help article');
+ if(process.env.PNEUMA_SNAPSHOT_CHECK==='1')await require('./snapshot-contrast.cjs')(page);
  const projectBefore=crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,'project.json'))).digest('hex');
  await openSettings();await page.getByRole('heading',{name:'Setări aplicație'}).waitFor();await page.getByRole('heading',{name:'Setări proiect'}).waitFor();checks.push('two settings scopes');
  const input=page.locator('.setting-search input').first();await input.fill('permisiuni mcp');await page.getByRole('button',{name:/Permisiuni MCP/}).first().click();
