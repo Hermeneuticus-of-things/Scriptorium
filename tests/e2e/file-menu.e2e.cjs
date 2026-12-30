@@ -66,7 +66,7 @@ p.tree.find(n => n.root === 'draft').children = [a];
 if (process.env.PNEUMA_RESUME_TEST==='1') {
   const b = store.newNode('text','Second fixture document');
   p.tree.find(n => n.root === 'draft').children.push(b);
-  store.writeDoc(dir,b.id,'docs','<p>Second body</p>');
+  store.writeDoc(dir,b.id,'docs','<p>Long line</p>'.repeat(120)+'<p>Second body</p>');
 }
 store.saveProject(dir, p);
 store.writeDoc(dir, a.id, 'docs', '<p>Original fixture body.</p>');
@@ -137,6 +137,11 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
       await page.getByText('Second fixture document',{exact:true}).first().click();
       await editor.getByText('Second body').click();
       await editor.press('End');
+      const position = () => editor.evaluate(el=>{
+        const state=el.editor.state;
+        return {head:state.selection.head,scroll:Math.round(el.lastElementChild.getBoundingClientRect().top)};
+      });
+      const before = await position();
       await page.keyboard.type(' ABC');
       await editor.getByText('Second body ABC').waitFor();
       await invoke(app,'save');
@@ -147,7 +152,10 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
       await nextOpen(app,dir);
       await invoke(app,'fileOpenProject');
       await editor.getByText('Second body ABC').waitFor({timeout:5000});
-      await eventually(async()=>editor.evaluate(el=>el.editor.state.selection.head===16),'restored cursor');
+      await eventually(async()=> (await position()).head===before.head+4,'restored cursor');
+      const after = await position();
+      console.log({before,after});
+      assert(Math.abs(before.scroll-after.scroll)<5,'restored scroll');
       console.log('PASS resume last edit after browsing away and reopening');
       return;
     }
