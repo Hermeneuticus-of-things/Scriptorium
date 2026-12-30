@@ -4199,6 +4199,9 @@ export default function App({ api: apiProp }) {
     fileMenuAction('openSettingsHub', englishMenu ? 'Settings…' : 'Setări…', () => setDialog('settingsHub')),
     '-',
   );
+  const searchLabel = englishMenu ? '🔍 Search' : '🔍 Caută';
+  menuLayout.push({ group: 'programSearch', label: searchLabel,
+    items: [fileMenuAction('programSearch', searchLabel, () => setHelpFinder(true))] });
   menuLayoutRef.current = menuLayout;
 
   // Top toolbar from the customizable registry (src/lib/toolbars.js).
@@ -4360,7 +4363,9 @@ export default function App({ api: apiProp }) {
         {!api.setAppMenu && (
           <nav className="menubar" aria-label={tr('ui.tb.menubar')}>
             {/* ADL §2/§10: each menu bar menu registers as menu.<group> on the focus engine while open. */}
-            {menuLayout.map((m) => <Menu key={m.group} label={m.label} items={m.items} caret={false} className={m.group === 'ai' ? 'menu-ai' : ''} engine={focusEngine} surfaceId={m.group} />)}
+            {menuLayout.map((m) => m.group === 'programSearch'
+              ? <button type="button" key={m.group} onClick={m.items[0].action}>{m.label}</button>
+              : <Menu key={m.group} label={m.label} items={m.items} caret={false} className={m.group === 'ai' ? 'menu-ai' : ''} engine={focusEngine} surfaceId={m.group} />)}
           </nav>
         )}
         {toolbars.top.map((id, i) => renderTopItem(id, i))}
@@ -5118,7 +5123,8 @@ export default function App({ api: apiProp }) {
       )}
       {helpFinder && (
         <HelpFinderDialog
-          commands={Object.values(commands).filter((c) => !c.hidden)}
+          commands={[...Object.values(commands).filter((c) => !c.hidden).filter(c => c.id !== 'helpFinder'),
+            ...helpMenu.items.slice(0, 2).map(item => ({id:item.commandId, label:item.label, group:'help', run:item.action}))]}
           onClose={() => setHelpFinder(false)}
           onRunCommand={(c) => { if (!c.disabled) c.run(); }}
         />

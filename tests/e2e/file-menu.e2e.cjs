@@ -71,6 +71,7 @@ if (process.env.PNEUMA_RESUME_TEST==='1') {
 store.saveProject(dir, p);
 store.writeDoc(dir, a.id, 'docs', '<p>Original fixture body.</p>');
 
+if(process.env.PNEUMA_SNAPSHOT_CHECK==='1')store.addSnapshot(dir,a.id,{name:'Earlier',date:new Date().toISOString(),html:'<p>Earlier fixture body.</p>'});
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function eventually(fn, label, timeout = 12000) {
   const end = Date.now() + timeout;
@@ -133,6 +134,17 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
       await hub.waitFor({state:'hidden',timeout:5000});
     }
     console.log('PASS Help > Commands and Settings');
+    assert.match((await menu(app)).at(-1).label,/Caută/);
+    await invoke(app,'programSearch');
+    const finder = page.locator('.help-finder');
+    const query = finder.locator('input');
+    await query.fill('cum creez o carte noua');
+    await finder.getByRole('option').filter({hasText:/Creează o carte nouă/}).first().click();
+    await finder.locator('.program-answer').getByText(/Pe ecranul de start/).waitFor();
+    await query.fill('setari');
+    await finder.getByText('Setări…',{exact:true}).first().click();
+    await page.locator('.settings-dialog > button').last().click();
+    console.log('PASS application search: article and settings');
     if (process.env.PNEUMA_RESUME_TEST==='1') {
       await page.getByText('Second fixture document',{exact:true}).first().click();
       await editor.getByText('Second body').click();
@@ -158,6 +170,18 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
       assert(Math.abs(before.scroll-after.scroll)<5,'restored scroll');
       console.log('PASS resume last edit after browsing away and reopening');
       return;
+    }
+    if(process.env.PNEUMA_SNAPSHOT_CHECK==='1') await require('./snapshot-contrast.cjs')(page);
+    if(process.env.PNEUMA_EXTERNAL_CHECK==='1'){
+      await editor.getByText('Original fixture body.').click();
+      await editor.press('Home');
+      await editor.evaluate(e=>{ window.externalProbe={node:e,head:e.editor.state.selection.head}; });
+      for(const text of ['External fixture body.', 'Original fixture body.']){
+        store.writeDoc(dir,a.id,'docs','<p>'+text+'</p>');
+        await editor.getByText(text,{exact:true}).waitFor({timeout:15000});
+        assert(await editor.evaluate(e=>window.externalProbe?.node===e&&e.editor.state.selection.head===window.externalProbe.head));
+      }
+      console.log('PASS external edits preserve window, editor and caret');
     }
     await require('./live-mcp.cjs')(page,dir,a.id);
     if(process.env.PNEUMA_ONLY_LIVE==='1')return;

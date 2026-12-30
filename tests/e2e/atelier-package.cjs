@@ -6,20 +6,55 @@ store.writeDoc(dir,other.id,'docs','<p>Target idea</p>');
 const fields=['Reader question','Closure proof','Revision','Sealed version','Editorial state'];
 book.customFields=fields.map((title,i)=>({title,id:'field'+i,type:'text'}));
 store.saveProject(dir,book);store.writeDoc(dir,ch.id,'docs','<h1>1.1. Fixture</h1><p>Synthetic body.</p>');
+if(process.env.PNEUMA_SNAPSHOT_CHECK==='1')store.addSnapshot(dir,ch.id,{name:'Earlier',date:new Date().toISOString(),html:'<p>Earlier text.</p>'});
 let app,checks=[];(async()=>{try{
  const env={...process.env,APPDATA:appdata,LOCALAPPDATA:appdata};delete env.PORTABLE_EXECUTABLE_DIR;delete env.ELECTRON_RUN_AS_NODE;delete env.PNEUMA_LIVE_KEY;
- app=await _electron.launch({executablePath:path.join(root,process.env.PNEUMA_TEST_BUILD || 'release','win-unpacked','Pneuma Sofer.exe'),args:['--user-data-dir='+profile],cwd:root,env,timeout:60000});
+ app=await _electron.launch({executablePath:process.env.PNEUMA_TEST_EXE || path.join(root,process.env.PNEUMA_TEST_BUILD || 'release','win-unpacked','Pneuma Sofer.exe'),args:['--user-data-dir='+profile],cwd:root,env,timeout:60000});
  const page=await app.firstWindow({timeout:30000});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const safe=await app.evaluate(({app,BrowserWindow})=>({profile:app.getPath('userData'),appdata:app.getPath('appData'),windows:BrowserWindow.getAllWindows().map(w=>({visible:w.isVisible(),focused:w.isFocused()}))}));
  assert.equal(path.resolve(safe.profile),path.resolve(profile));page.setDefaultTimeout(10000);
+ // Electron on Windows installs a per-window menu. Observe the actual menu without replacing its actions.
+ await app.evaluate(({BrowserWindow})=>{
+   const w=BrowserWindow.getAllWindows()[0],set=w.setMenu;
+   w.setMenu=function(menu){global.fixtureMenu=menu;return set.call(this,menu)};
+ });
  await app.evaluate(({dialog},dir)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dir]});},dir);
  await page.getByRole('button',{name:/deschide un proiect pneuma/i}).click({timeout:15000});
  await page.locator('.prose .ProseMirror').first().waitFor({timeout:15000});
- const openSettings=()=>app.evaluate(({Menu,BrowserWindow})=>{
-   const help=Menu.getApplicationMenu().items.find(item=>item.label==='Ajutor');
-   const settings=help.submenu.items.find(item=>item.label==='Setări…');
-   settings.click(settings,BrowserWindow.getFocusedWindow(),{});
+ const clickHelp=async label=>{
+   const deadline=Date.now()+10000;
+   while(Date.now()<deadline){
+     if(await app.evaluate(({BrowserWindow},name)=>{
+       const help=global.fixtureMenu?.items.find(i=>i.label==='Ajutor');
+       const item=help?.submenu.items.find(i=>i.label===name);
+       if(!item?.enabled)return false;
+       item.click(item,BrowserWindow.getAllWindows()[0],{});
+       return true;
+     },label))return;
+     await page.waitForTimeout(100);
+   }
+   throw Error('Missing Help item: '+label);
+ };
+ const openSettings=()=>clickHelp('Setări…');
+ await clickHelp('Comenzi…');
+ await page.locator('.settings-dialog .setting-search input').first().waitFor();
+ assert.equal(await page.locator('.tb-btn').filter({hasText:/Comenzi|Setări/}).count(),0);
+ await page.locator('.settings-dialog > button').last().click();
+ checks.push('Help > Commands and clear toolbar');
+ await app.evaluate(({BrowserWindow})=>{
+   const item=global.fixtureMenu.items.at(-1);
+   if(!item.label.includes('Caută'))throw Error('Missing program search');
+   item.click(item,BrowserWindow.getAllWindows()[0],{});
  });
+ const finder=page.locator('.help-finder');
+ await finder.locator('input').fill('cum creez o carte noua');
+ await finder.getByRole('option').filter({hasText:/Creează o carte nouă/}).first().click();
+ await finder.locator('.program-answer').getByText(/Pe ecranul de start/).waitFor();
+ await finder.locator('input').fill('setari');
+ await finder.getByText('Setări…',{exact:true}).first().click();
+ await page.locator('.settings-dialog > button').last().click();
+ checks.push('Program search and help article');
+ if(process.env.PNEUMA_SNAPSHOT_CHECK==='1')await require('./snapshot-contrast.cjs')(page);
  const projectBefore=crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,'project.json'))).digest('hex');
  await openSettings();await page.getByRole('heading',{name:'Setări aplicație'}).waitFor();await page.getByRole('heading',{name:'Setări proiect'}).waitFor();checks.push('two settings scopes');
  const input=page.locator('.setting-search input').first();await input.fill('permisiuni mcp');await page.getByRole('button',{name:/Permisiuni MCP/}).first().click();
