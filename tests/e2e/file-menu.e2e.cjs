@@ -63,6 +63,11 @@ fs.writeFileSync(path.join(launcher, 'main.cjs'), `
 const p = store.createProject(dir, 'File workflow fixture', 'blank');
 const a = store.newNode('text', 'First fixture document');
 p.tree.find(n => n.root === 'draft').children = [a];
+if (process.env.PNEUMA_RESUME_TEST==='1') {
+  const b = store.newNode('text','Second fixture document');
+  p.tree.find(n => n.root === 'draft').children.push(b);
+  store.writeDoc(dir,b.id,'docs','<p>Second body</p>');
+}
 store.saveProject(dir, p);
 store.writeDoc(dir, a.id, 'docs', '<p>Original fixture body.</p>');
 
@@ -117,6 +122,35 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
     await editor.getByText('Original fixture body.', { exact: true }).waitFor();
     await eventually(async () => (await menu(app))[0]?.items.some(x => x.id === 'compile'), 'Editor File menu');
     await eventually(async () => (await menu(app))[0].items.some(x => x.items?.some(y => y.label === 'File workflow fixture' && !y.enabled)), 'recent menu reflects project');
+    const help = (await menu(app)).find(m => m.label === 'Ajutor');
+    assert.deepEqual(help.items.slice(0,2).map(i => i.label), ['Comenzi…','Setări…']);
+    assert.equal(await page.locator('.tb-btn').filter({hasText:/Comenzi|Setări/}).count(), 0);
+    for (const id of ['openCommandsHub','openSettingsHub']) {
+      await invoke(app,id);
+      const hub = page.locator('.settings-dialog');
+      await hub.locator('.setting-search input').first().waitFor({timeout:5000});
+      await hub.locator(':scope > button').last().click();
+      await hub.waitFor({state:'hidden',timeout:5000});
+    }
+    console.log('PASS Help > Commands and Settings');
+    if (process.env.PNEUMA_RESUME_TEST==='1') {
+      await page.getByText('Second fixture document',{exact:true}).first().click();
+      await editor.getByText('Second body').click();
+      await editor.press('End');
+      await page.keyboard.type(' ABC');
+      await editor.getByText('Second body ABC').waitFor();
+      await invoke(app,'save');
+      await page.getByText('First fixture document',{exact:true}).first().click();
+      await editor.getByText('Original fixture body.').waitFor();
+      await page.reload();
+      await eventually(async () => (await menu(app))[0]?.items.some(x => x.id?.startsWith('scoped:fileOpenProject:')), 'Home reopened');
+      await nextOpen(app,dir);
+      await invoke(app,'fileOpenProject');
+      await editor.getByText('Second body ABC').waitFor({timeout:5000});
+      await eventually(async()=>editor.evaluate(el=>el.editor.state.selection.head===16),'restored cursor');
+      console.log('PASS resume last edit after browsing away and reopening');
+      return;
+    }
     await require('./live-mcp.cjs')(page,dir,a.id);
     if(process.env.PNEUMA_ONLY_LIVE==='1')return;
     const live = await menu(app);

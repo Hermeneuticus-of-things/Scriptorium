@@ -100,6 +100,13 @@ function exactReviewRange(doc, { quote, prefix = '', suffix = '', contextRequire
   const a = hits.length === 1 && !contextRequired ? hits[0] : narrowed.length === 1 ? narrowed[0] : null;
   return a ? { from: a.from, to: a.to } : null;
 }
+function scrollParent(el) {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  }
+  return null;
+}
+
 const Editor = forwardRef(function Editor(
   {
     html,
@@ -131,6 +138,7 @@ const Editor = forwardRef(function Editor(
     scriptFormat = null,
     defaultFormatting = null,
     historyKey = null,
+    resumeDir = null,
     onCreateLinkedDoc = null,
     linkFolders = [],
     linkFolderDefault = '',
@@ -239,6 +247,14 @@ const Editor = forwardRef(function Editor(
       },
       onUpdate: ({ editor: ed }) => {
         if (replaying.current) return;
+        if (resumeDir && historyKey && !externalUpdate.current && ed.view.hasFocus()) {
+          try {
+            const key = 'pneuma-ui:' + resumeDir;
+            const ui = JSON.parse(localStorage.getItem(key) || '{}');
+            ui.lastEdit = { id: historyKey, caret: ed.state.selection.head, scroll: scrollParent(ed.view.dom)?.scrollTop || 0 };
+            localStorage.setItem(key, JSON.stringify(ui));
+          } catch { /* Storage is optional. */ }
+        }
         dirty.current = { doc: ed.state.doc, schema: ed.schema };
         clearTimeout(dirtyTimer.current);
         dirtyTimer.current = setTimeout(() => flushRef.current(), SERIALIZE_DELAY);
@@ -426,6 +442,21 @@ const Editor = forwardRef(function Editor(
       while (HISTORY_CACHE.size > HISTORY_MAX_DOCS) HISTORY_CACHE.delete(HISTORY_CACHE.keys().next().value);
     };
   }, [editor, historyKey]);
+
+  useEffect(() => {
+    if (!editor || !resumeDir || !historyKey) return;
+    let last;
+    try { last = JSON.parse(localStorage.getItem('pneuma-ui:' + resumeDir) || '{}').lastEdit; }
+    catch { return; }
+    if (last?.id !== historyKey || !Number.isInteger(last.caret)) return;
+    const frame = requestAnimationFrame(() => {
+      if (editor.isDestroyed || editor.view.hasFocus()) return;
+      editor.commands.setTextSelection(Math.max(1, Math.min(last.caret, editor.state.doc.content.size - 1)));
+      const pane = scrollParent(editor.view.dom);
+      if (pane && Number.isFinite(last.scroll)) pane.scrollTop = last.scroll;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, historyKey, resumeDir]);
 
   function addCommentNow(text) {
     if (!editor || editor.isDestroyed || !editor.isEditable) return false;

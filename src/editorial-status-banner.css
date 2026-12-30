@@ -6,3 +6,14 @@
 .ec-inspector-pill.pending { background:#ffe4b2; color:#5c3c08; }
 .ec-inspector-detail { margin-top:3px; color:var(--muted); }
 .ec-inspector-banner small { display:block; color:var(--muted); }
+
+.ec-inspector-banner { padding: 12px; font-size: 12px; line-height: 1.55; flex-shrink: 0; }
+.ec-inspector-title { align-items: flex-start; flex-direction: column; gap: 8px; }
+.ec-inspector-pill { padding: 3px 9px; font-size: 11px; }
+.ec-inspector-banner .ec-inspector-detail, .ec-inspector-banner details > * { margin-top: 9px; }
+.ec-inspector-banner summary, .editorial-exchange summary { cursor: pointer; padding-block: 5px; }
+.ec-inspector-banner details strong { display: block; }
+.editorial-exchange.fields, .editorial-exchange form.fields { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; padding-block: 12px; }
+.editorial-exchange form.fields label { display: grid; gap: 6px; min-width: 0; }
+.editorial-exchange :is(input,textarea,select,button) { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.editorial-exchange textarea { min-height: 7em; resize: vertical; }
