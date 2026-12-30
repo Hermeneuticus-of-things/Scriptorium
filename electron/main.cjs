@@ -1299,7 +1299,9 @@ function buildAppMenu(win, spec) {
             click: () => win && !win.isDestroyed() && win.webContents.send('menu:command', it.id),
           },
     );
-  const template = spec.map((menu) => ({ label: menu.label, submenu: items(menu.items) }));
+  const template = spec.map(menu => menu.items.length === 1 && menu.items[0]?.commandId === 'programSearch'
+    ? items(menu.items)[0]
+    : { label: menu.label, submenu: items(menu.items) });
   // The renderer sends its own Help menu (it includes „Despre Pneuma Sofer", the `about` command,
   // which opens the About dialog with credits and licences); developer tools are appended to it.
   const extra = [

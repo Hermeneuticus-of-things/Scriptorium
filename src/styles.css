@@ -978,6 +978,8 @@ details.set-acc[open] > summary { color: var(--text); margin-bottom: var(--sp-1)
 
 /* Help Finder omnibox (PS-HELP-001 §3–§5): ajutor + comenzi într-o singură căutare. */
 .help-finder { min-width: 32rem; max-width: 45rem; }
+.program-answer { margin-block: 12px; padding: 12px 16px; background: var(--panel); border-left: 3px solid var(--accent); max-height: 22vh; overflow: auto; line-height: 1.55; }
+.program-answer p { margin: 6px 0 0; white-space: pre-line; }
 .help-finder-q { width: 100%; font-size: var(--font-ui-md, 14px); padding: var(--sp-2); }
 .help-finder-results { max-height: 46vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: var(--sp-2) 0; }
 .help-finder-row { text-align: left; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--radius); background: none; cursor: pointer; }

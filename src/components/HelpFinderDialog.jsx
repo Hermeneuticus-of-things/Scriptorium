@@ -9,6 +9,7 @@ import { helpSearch, intentOf } from '../lib/help/search.js';
 // click explicit; comenzile distructive își păstrează confirmările proprii.
 export default function HelpFinderDialog({ commands = [], onClose, onRunCommand }) {
   const [q, setQ] = useState('');
+  const [article, setArticle] = useState(null);
   const [sel, setSel] = useState(0);
   const inputRef = useRef(null);
   useEffect(() => { inputRef.current?.focus(); }, []);
@@ -16,33 +17,38 @@ export default function HelpFinderDialog({ commands = [], onClose, onRunCommand 
   // Comenzile reale, mapate la forma de articol ca să treacă prin același motor de căutare.
   const cmdArticles = useMemo(() => commands.map((c) => ({
     id: `cmd:${c.id}`, title: c.label, summary: c.hint || t('helpfinder.runCommand'),
-    category: c.group, contentType: 'command', difficulty: '', keywords: [c.group, c.id],
+    category: c.group, contentType: 'command', difficulty: '', keywords: [c.group, c.id, c.key || '', t('group.' + c.group)],
     commandIds: [c.id], shortcut: c.key || '',
   })), [commands]);
 
   const merged = useMemo(() => [...ARTICLES, ...cmdArticles], [cmdArticles]);
-  const { results, weak } = useMemo(() => helpSearch(q, merged, { limit: 14 }), [q, merged]);
+  const { results: ranked, weak } = useMemo(() => helpSearch(q, merged, { limit: 14 }), [q, merged]);
   const intent = q.trim() ? intentOf(q) : 'run';
 
   const run = (r) => {
     if (r.id.startsWith('cmd:')) {
       const c = commands.find((x) => `cmd:${x.id}` === r.id);
-      if (c) { onClose(); onRunCommand?.(c); }
+      if (c && !c.disabled) { onClose(); onRunCommand?.(c); }
+    } else {
+      setArticle(ARTICLES.find(a => a.id === r.id));
+      inputRef.current?.focus();
     }
-    // Articolul: deschide manualul existent la capitolul cel mai apropiat (integrare etapa 4).
-    else onClose();
   };
 
   const onKeyDown = (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, results.length - 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, Math.max(0, results.length - 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
     else if (e.key === 'Enter' && results[sel]) { e.preventDefault(); run(results[sel]); }
     else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
   };
 
-  const articles = results.filter((r) => !r.id.startsWith('cmd:'));
-  const cmds = results.filter((r) => r.id.startsWith('cmd:'));
+  const articles = ranked.filter((r) => !r.id.startsWith('cmd:'));
+  const cmds = ranked.filter((r) => r.id.startsWith('cmd:'));
 
+  const results = [...articles,...cmds];
+  useEffect(() => {
+    inputRef.current?.parentElement.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});
+  },[sel,q]);
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal help-finder" role="dialog" aria-label={t('helpfinder.title')} onClick={(e) => e.stopPropagation()}>
@@ -50,9 +56,12 @@ export default function HelpFinderDialog({ commands = [], onClose, onRunCommand 
         <input
           ref={inputRef} className="help-finder-q" type="search" value={q}
           placeholder={t('helpfinder.placeholder')} aria-label={t('helpfinder.placeholder')}
-          onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKeyDown}
+          onChange={(e) => { setArticle(null); setQ(e.target.value); setSel(0); }} onKeyDown={onKeyDown}
         />
-        <div className="help-finder-results" role="listbox" aria-label={t('helpfinder.results')}>
+        {article && <article className="program-answer" aria-live="polite">
+          <strong>{article.title}</strong><p>{article.content || article.summary}</p>
+        </article>}
+        <div className="help-finder-results"  role="listbox" aria-label={t('helpfinder.results')}>
           {q && !results.length && <p className="muted small">{t('helpfinder.none')}</p>}
           {weak && !!results.length && <p className="muted small">{t('helpfinder.weak')}</p>}
           {articles.length > 0 && <h3 className="small">{t('helpfinder.howto')}</h3>}
@@ -72,7 +81,7 @@ export default function HelpFinderDialog({ commands = [], onClose, onRunCommand 
             const i = results.indexOf(r);
             const c = commands.find((x) => `cmd:${x.id}` === r.id);
             return (
-              <button type="button" role="option" aria-selected={i === sel} key={r.id}
+              <button disabled={Boolean(c?.disabled)} type="button" role="option" aria-selected={i === sel} key={r.id}
                 className={`help-finder-row${i === sel ? ' on' : ''}`}
                 onMouseEnter={() => setSel(i)} onClick={() => run(r)}>
                 <span className="help-finder-title">{r.title}</span>

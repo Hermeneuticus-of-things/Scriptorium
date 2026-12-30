@@ -133,6 +133,17 @@ const nextOpen = (app, p) => app.evaluate((_, p) => global.__fixtureOpen.push(p)
       await hub.waitFor({state:'hidden',timeout:5000});
     }
     console.log('PASS Help > Commands and Settings');
+    assert.match((await menu(app)).at(-1).label,/Caută/);
+    await invoke(app,'programSearch');
+    const finder = page.locator('.help-finder');
+    const query = finder.locator('input');
+    await query.fill('cum creez o carte noua');
+    await finder.getByRole('option').filter({hasText:/Creează o carte nouă/}).first().click();
+    await finder.locator('.program-answer').getByText(/Pe ecranul de start/).waitFor();
+    await query.fill('setari');
+    await finder.getByText('Setări…',{exact:true}).first().click();
+    await page.locator('.settings-dialog > button').last().click();
+    console.log('PASS application search: article and settings');
     if (process.env.PNEUMA_RESUME_TEST==='1') {
       await page.getByText('Second fixture document',{exact:true}).first().click();
       await editor.getByText('Second body').click();
